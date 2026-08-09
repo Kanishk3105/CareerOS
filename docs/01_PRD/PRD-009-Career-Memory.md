@@ -23,6 +23,7 @@ Career Memory is the persistent intelligence layer of CareerOS.
 
 Unlike traditional applications that treat every interaction independently, Career Memory continuously learns from user activity, preferences, goals, achievements, documents, conversations, coaching sessions, interview experiences, and learning progress.
 
+
 Career Memory enables every AI capability within CareerOS to deliver highly personalized and context-aware experiences.
 
 It acts as the long-term knowledge repository for the CareerOS ecosystem and ensures that user context is preserved across sessions, devices, and AI interactions.

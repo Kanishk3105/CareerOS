@@ -1,0 +1,198 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.shell__header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gutter);
+  align-items: center;
+  min-height: var(--header-h);
+  padding: 10px var(--margin);
+  background: rgba(10, 11, 15, 0.82);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--rule);
+}
+.shell__brand {
+  grid-column: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  text-decoration: none;
+  min-height: 44px;
+}
+.shell__descriptor {
+  grid-column: 3 / span 2;
+  font-size: 11px;
+}
+.shell__nav {
+  grid-column: 5 / span 7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.shell__nav ul {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shell__link {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 10px;
+  min-height: 44px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--paper-2);
+  transition: color var(--t-fast) var(--ease);
+}
+.shell__link-index {
+  font-size: 10px;
+  color: var(--mute);
+}
+.shell__link:hover {
+  color: var(--paper);
+}
+.shell__link.active {
+  color: var(--signal);
+}
+.shell__link.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 6px;
+  height: 1px;
+  background: var(--signal);
+}
+.shell__signout {
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--mute);
+}
+.shell__signout:hover {
+  color: var(--paper);
+}
+.shell__status {
+  grid-column: 12 / span 1;
+  white-space: nowrap;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.shell__status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.shell__status-dot.is-online {
+  background: var(--ok);
+  box-shadow: 0 0 0 4px rgba(123, 224, 167, 0.12);
+}
+.shell__status-dot.is-down {
+  background: var(--flare);
+}
+.shell__menu-btn {
+  display: none;
+}
+.shell__banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px var(--margin);
+  border-bottom: 1px solid var(--rule);
+  background: rgba(200, 255, 46, 0.05);
+  font-size: 14px;
+}
+.shell__main {
+  flex: 1;
+  padding: 40px var(--margin) 96px;
+  outline: none;
+}
+.shell__main h1:focus {
+  outline: none;
+}
+
+@media (max-width: 1500px) {
+  .shell__descriptor {
+    display: none;
+  }
+  .shell__nav {
+    grid-column: 3 / span 9;
+  }
+}
+
+/* Seven sections don't fit a single row below this width: switch to the menu. */
+@media (max-width: 1180px) {
+  .shell__header {
+    grid-template-columns: 1fr auto auto;
+  }
+  /* Explicit rows: auto-placement would push the status readout to row 2. */
+  .shell__brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .shell__status {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .shell__menu-btn {
+    display: inline-flex;
+    grid-column: 3;
+    grid-row: 1;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    background: none;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .shell__nav {
+    display: none;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px 0 16px;
+  }
+  .shell__nav.is-open {
+    display: flex;
+  }
+  .shell__nav ul {
+    flex-direction: column;
+  }
+  .shell__link {
+    font-size: 15px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .shell__link.active::after {
+    display: none;
+  }
+  .shell__signout {
+    align-self: flex-start;
+  }
+  .shell__main {
+    padding-top: 28px;
+  }
+}

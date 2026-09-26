@@ -1,0 +1,124 @@
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.dash__head {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.dash__title {
+  max-width: 18ch;
+}
+.dash__readouts {
+  margin-top: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+.dash__section {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+.dash__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px var(--gutter);
+}
+.dash__cols--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dash__quiet {
+  padding: 8px 0;
+}
+.dash__actions,
+.dash__deadlines,
+.dash__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dash__action {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.dash__action-index {
+  font-size: 12px;
+  color: var(--mute);
+}
+.dash__action--high .dash__action-index,
+.dash__action--high .label {
+  color: var(--signal);
+}
+.dash__deadline {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+  transition: color var(--t-fast) var(--ease);
+}
+.dash__deadline:hover .dash__deadline-what {
+  color: var(--signal);
+}
+.dash__deadline-when {
+  font-size: 13px;
+  color: var(--paper-2);
+}
+.dash__list li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.dash__meter {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dash__meter-value {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.dash__offline {
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 1000px) {
+  .dash__cols,
+  .dash__cols--3 {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .dash__deadline {
+    grid-template-columns: 1fr auto;
+  }
+  .dash__deadline .label {
+    grid-column: 1 / -1;
+  }
+}
+
+.dash__activity {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.dash__activity a {
+  color: var(--paper);
+  text-decoration: none;
+}
+.dash__activity a:hover {
+  color: var(--signal);
+}

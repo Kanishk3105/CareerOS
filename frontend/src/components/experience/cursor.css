@@ -1,0 +1,108 @@
+/* Native cursor hidden only while the custom one is active; text entry keeps the I-beam. */
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+html.has-custom-cursor :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"]) {
+  cursor: text !important;
+}
+
+.cursor {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+html[data-cursor-visible="true"] .cursor {
+  opacity: 1;
+}
+html[data-cursor="text"] .cursor {
+  opacity: 0;
+}
+
+.cursor__dot,
+.cursor__ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.cursor__dot {
+  width: 0;
+  height: 0;
+}
+.cursor__dot::after {
+  content: "";
+  position: absolute;
+  left: -3.5px;
+  top: -3.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--signal);
+  transition: transform 220ms var(--ease);
+}
+.cursor__ring {
+  width: 0;
+  height: 0;
+}
+.cursor__ring::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(238, 234, 226, 0.55);
+  transition:
+    transform 320ms var(--ease),
+    border-color 200ms ease,
+    background 200ms ease;
+}
+.cursor__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+  opacity: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal-ink);
+  white-space: nowrap;
+  transition:
+    opacity 180ms ease,
+    transform 320ms var(--ease);
+}
+
+/* Over interactive elements the ring swells and the dot recedes. */
+html[data-cursor="hover"] .cursor__ring::before {
+  transform: scale(1.7);
+  border-color: var(--signal);
+  background: rgba(200, 255, 46, 0.06);
+}
+html[data-cursor="hover"] .cursor__dot::after {
+  transform: scale(0.5);
+}
+
+/* Labelled targets: the ring becomes a solid signal disc carrying the verb. */
+html[data-cursor="label"] .cursor__ring::before {
+  transform: scale(2.4);
+  border-color: var(--signal);
+  background: var(--signal);
+}
+html[data-cursor="label"] .cursor__label {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+html[data-cursor="label"] .cursor__dot::after {
+  transform: scale(0);
+}
+
+html.cursor-pressed .cursor__ring::before {
+  transform: scale(0.8);
+}

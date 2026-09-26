@@ -1,0 +1,119 @@
+.agent {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.agent__head {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.agent-status {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 28px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background:
+    radial-gradient(60% 80% at 20% 50%, rgba(138, 168, 255, 0.08), transparent 70%),
+    var(--ink-2);
+}
+.agent-status__visual {
+  height: 280px;
+}
+.agent-status__fallback {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--mute);
+}
+.agent-status__text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 56ch;
+}
+.agent-status__text .label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.agent-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.agent-status__dot.is-online {
+  background: var(--signal);
+  box-shadow: 0 0 0 4px rgba(200, 255, 46, 0.18);
+}
+
+.trail {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.trail__date {
+  margin-bottom: 8px;
+}
+.trail__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.trail__item {
+  display: grid;
+  grid-template-columns: 80px 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--rule);
+}
+.trail__time {
+  font-size: 12px;
+  color: var(--mute);
+}
+.trail__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orbit);
+}
+.trail__dot--security {
+  background: var(--ink);
+  border: 1px solid var(--paper-2);
+}
+.trail__item.is-alert .trail__dot {
+  background: var(--flare);
+  border: 0;
+}
+.trail__item.is-alert .trail__text {
+  color: #ffc4b6;
+}
+.trail__text a {
+  color: var(--paper);
+}
+.trail__text a:hover {
+  color: var(--signal);
+}
+
+@media (max-width: 800px) {
+  .agent-status {
+    grid-template-columns: 1fr;
+  }
+  .agent-status__visual {
+    height: 220px;
+  }
+  .trail__item {
+    grid-template-columns: 64px 16px minmax(0, 1fr);
+  }
+  .trail__kind {
+    display: none;
+  }
+}

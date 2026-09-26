@@ -1,0 +1,307 @@
+/* CareerOS design system — tokens and base styles. See DESIGN.md. */
+
+:root {
+  --ink: #0a0b0f;
+  --ink-2: #0e1015;
+  --panel: #11131a;
+  --panel-2: #161923;
+  --paper: #eeeae2;
+  --paper-2: #c9c5bd;
+  --mute: #8d909b;
+  --rule: rgba(238, 234, 226, 0.14);
+  --rule-strong: rgba(238, 234, 226, 0.28);
+  --signal: #c8ff2e;
+  --signal-ink: #10140a;
+  --orbit: #8aa8ff;
+  --flare: #ff6a4d;
+  --ok: #7be0a7;
+
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Geist Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --margin: 32px;
+  --gutter: 24px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --header-h: 64px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0, 1);
+  --t-fast: 180ms;
+  --t-reveal: 600ms;
+
+  color-scheme: dark;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --margin: 16px;
+    --gutter: 16px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+::selection {
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+p {
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1000;
+  padding: 10px 14px;
+  background: var(--signal);
+  color: var(--signal-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transform: translateY(-160%);
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* ---------- Type roles ---------- */
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 0.98;
+}
+
+.display-xl {
+  font-size: clamp(3.2rem, 9vw, 8.5rem);
+}
+
+.display-l {
+  font-size: clamp(2.4rem, 5.6vw, 5rem);
+}
+
+.display-m {
+  font-size: clamp(1.9rem, 3.4vw, 3rem);
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.label--paper {
+  color: var(--paper);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lede {
+  font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+  color: var(--paper-2);
+  max-width: 38ch;
+}
+
+.muted {
+  color: var(--mute);
+}
+
+.signal {
+  color: var(--signal);
+}
+
+.flare {
+  color: var(--flare);
+}
+
+/* ---------- Layout ---------- */
+
+.page {
+  padding: 0 var(--margin);
+}
+
+.grid-12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gutter);
+}
+
+@media (max-width: 900px) {
+  .grid-12 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wrap {
+  flex-wrap: wrap;
+}
+
+/* ---------- Motion preferences ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Route transitions: the new page opens as a circle from the point you
+   clicked (--vt-x/--vt-y, set by <TransitionOrigin>), over the old one. */
+::view-transition-old(root) {
+  animation: vt-recede 760ms cubic-bezier(0.2, 0.7, 0, 1) both;
+}
+::view-transition-new(root) {
+  animation: vt-reveal 760ms cubic-bezier(0.2, 0.7, 0, 1) both;
+}
+@keyframes vt-reveal {
+  from {
+    clip-path: circle(0% at var(--vt-x, 50%) var(--vt-y, 40%));
+  }
+  to {
+    clip-path: circle(150% at var(--vt-x, 50%) var(--vt-y, 40%));
+  }
+}
+@keyframes vt-recede {
+  to {
+    transform: scale(0.97);
+    filter: brightness(0.55) blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Split headlines (SplitHeadline): each word rises out of its own mask. */
+.split__mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+.split__word {
+  display: inline-block;
+  white-space: pre;
+}
+.split em {
+  font-style: italic;
+  color: var(--signal);
+}
+.magnetic {
+  display: inline-block;
+}
+
+/* Hairline grid overlay used behind editorial sections. */
+.hairline-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  background-size: calc((100% - var(--margin) * 2) / 12) 100%;
+  background-position: var(--margin) 0;
+  mask-image: linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent);
+  opacity: 0.35;
+}

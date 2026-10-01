@@ -84,6 +84,36 @@ export function useSmoothScroll(): SmoothScrollApi {
 }
 
 /**
+ * In-app links to a section (`/app/profile#resume`) scroll to it once it
+ * has rendered — data-driven sections may appear a moment after the route.
+ * Focus moves there too, so keyboard users land where the link pointed.
+ */
+export function ScrollToHash() {
+  const { pathname, hash } = useLocation();
+  const { scrollTo } = useSmoothScroll();
+  useEffect(() => {
+    const id = decodeURIComponent(hash.slice(1));
+    if (!id) return;
+    let tries = 0;
+    let timer = 0;
+    const attempt = () => {
+      const target = document.getElementById(id);
+      if (target) {
+        const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 64;
+        scrollTo(target, { offset: -(header + 20) });
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+      } else if (tries++ < 30) {
+        timer = window.setTimeout(attempt, 100);
+      }
+    };
+    timer = window.setTimeout(attempt, 60);
+    return () => window.clearTimeout(timer);
+  }, [pathname, hash, scrollTo]);
+  return null;
+}
+
+/**
  * New route → start at the top (instantly; the view transition covers the
  * jump). Not on first load, and not for #hash links: the browser already
  * placed the page correctly, and resetting it would break deep links.

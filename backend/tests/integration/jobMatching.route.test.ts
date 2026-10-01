@@ -57,7 +57,7 @@ describe("Job Matching HTTP API", () => {
       profileId: expect.any(String),
       memoryId: expect.any(String),
       jobId: "job-1",
-      algorithmVersion: "job-matching-v1",
+      algorithmVersion: "job-matching-v2",
     });
   });
 

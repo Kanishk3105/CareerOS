@@ -12,7 +12,32 @@ export function createDatabase(path: string): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   migrate(db);
+  addColumns(db);
   return db;
+}
+
+/**
+ * Additive, idempotent column migrations for databases created before a
+ * column existed (CREATE TABLE IF NOT EXISTS never alters an old table).
+ */
+const ADDED_COLUMNS: Array<[table: string, column: string, ddl: string]> = [
+  ["user_profiles", "contact", "TEXT NOT NULL DEFAULT '{\"email\":null,\"phone\":null}'"],
+  ["user_profiles", "links", "TEXT NOT NULL DEFAULT '{\"linkedin\":null,\"github\":null,\"portfolio\":null,\"website\":null}'"],
+  ["user_profiles", "projects", "TEXT NOT NULL DEFAULT '[]'"],
+  ["user_profiles", "achievements", "TEXT NOT NULL DEFAULT '[]'"],
+  ["user_profiles", "interests", "TEXT NOT NULL DEFAULT '[]'"],
+  ["job_postings", "description", "TEXT"],
+  ["job_postings", "work_arrangement", "TEXT"],
+  ["job_postings", "questions", "TEXT NOT NULL DEFAULT '[]'"],
+];
+
+function addColumns(db: Database.Database): void {
+  for (const [table, column, ddl] of ADDED_COLUMNS) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!columns.some((c) => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    }
+  }
 }
 
 function migrate(db: Database.Database): void {
@@ -223,5 +248,154 @@ function migrate(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_application_deadlines_app ON application_deadlines(application_id);
     CREATE INDEX IF NOT EXISTS idx_application_deadlines_user_open ON application_deadlines(user_id, completed_at, due_at);
+
+    CREATE TABLE IF NOT EXISTS resumes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      file_type TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      sha256 TEXT NOT NULL,
+      is_primary INTEGER NOT NULL DEFAULT 0,
+      extraction_status TEXT NOT NULL,
+      extraction TEXT,
+      text TEXT,
+      review_status TEXT NOT NULL,
+      applied_to_profile_at TEXT,
+      version INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_resumes_user ON resumes(user_id, deleted_at);
+
+    CREATE TABLE IF NOT EXISTS resume_files (
+      resume_id TEXT PRIMARY KEY REFERENCES resumes(id),
+      content BLOB NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS application_answers (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      question_key TEXT NOT NULL,
+      label TEXT NOT NULL,
+      answer TEXT NOT NULL,
+      category TEXT NOT NULL,
+      sensitive INTEGER NOT NULL,
+      use_count INTEGER NOT NULL DEFAULT 0,
+      last_used_at TEXT,
+      version INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_id, question_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS application_submissions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      application_id TEXT NOT NULL REFERENCES job_applications(id),
+      job_posting_id TEXT NOT NULL,
+      resume_id TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      snapshot TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (user_id, idempotency_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_application_submissions_app ON application_submissions(application_id);
+
+    CREATE TABLE IF NOT EXISTS agent_runs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      agent TEXT NOT NULL,
+      trigger TEXT NOT NULL,
+      status TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      finished_at TEXT,
+      summary TEXT,
+      details TEXT NOT NULL DEFAULT '{}',
+      error TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_agent_runs_user ON agent_runs(user_id, agent, started_at);
+
+    CREATE TABLE IF NOT EXISTS agent_approvals (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      run_id TEXT NOT NULL REFERENCES agent_runs(id),
+      agent TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      subject_key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      why TEXT NOT NULL,
+      what TEXT NOT NULL,
+      needs TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      status TEXT NOT NULL,
+      result TEXT,
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_agent_approvals_user ON agent_approvals(user_id, status);
+
+    CREATE TABLE IF NOT EXISTS interview_preps (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      application_id TEXT,
+      job_posting_id TEXT,
+      company TEXT NOT NULL,
+      role TEXT NOT NULL,
+      interview_type TEXT NOT NULL,
+      interview_at TEXT,
+      notes TEXT,
+      status TEXT NOT NULL,
+      topics TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_interview_preps_user ON interview_preps(user_id, deleted_at);
+
+    CREATE TABLE IF NOT EXISTS interview_questions (
+      id TEXT PRIMARY KEY,
+      prep_id TEXT NOT NULL REFERENCES interview_preps(id),
+      user_id TEXT NOT NULL,
+      topic_key TEXT NOT NULL,
+      text TEXT NOT NULL,
+      source TEXT NOT NULL,
+      hint TEXT,
+      hidden INTEGER NOT NULL DEFAULT 0,
+      position INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_interview_questions_prep ON interview_questions(prep_id);
+
+    CREATE TABLE IF NOT EXISTS interview_attempts (
+      id TEXT PRIMARY KEY,
+      prep_id TEXT NOT NULL REFERENCES interview_preps(id),
+      question_id TEXT NOT NULL REFERENCES interview_questions(id),
+      user_id TEXT NOT NULL,
+      mock_id TEXT,
+      answer TEXT NOT NULL,
+      duration_seconds INTEGER,
+      confidence INTEGER,
+      feedback TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_interview_attempts_prep ON interview_attempts(prep_id);
+
+    CREATE TABLE IF NOT EXISTS interview_mocks (
+      id TEXT PRIMARY KEY,
+      prep_id TEXT NOT NULL REFERENCES interview_preps(id),
+      user_id TEXT NOT NULL,
+      question_ids TEXT NOT NULL,
+      seconds_per_question INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      completed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_interview_mocks_prep ON interview_mocks(prep_id);
   `);
 }

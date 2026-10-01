@@ -15,6 +15,9 @@ interface Row {
   source: string;
   version: number;
   updated_at: string;
+  description: string | null;
+  work_arrangement: string | null;
+  questions: string;
 }
 
 function toDomain(row: Row): JobPosting {
@@ -31,6 +34,9 @@ function toDomain(row: Row): JobPosting {
     source: row.source,
     version: row.version,
     updatedAt: row.updated_at,
+    description: row.description,
+    workArrangement: row.work_arrangement as "REMOTE" | "HYBRID" | "ONSITE" | null,
+    questions: JSON.parse(row.questions),
   };
 }
 
@@ -64,8 +70,8 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
   upsert(job: JobPosting): void {
     this.db
       .prepare(
-        `INSERT INTO job_postings (id, title, company, location, employment_type, required_skills, preferred_skills, min_experience_years, status, source, version, updated_at)
-         VALUES (@id, @title, @company, @location, @employmentType, @requiredSkills, @preferredSkills, @minExperienceYears, @status, @source, @version, @updatedAt)
+        `INSERT INTO job_postings (id, title, company, location, employment_type, required_skills, preferred_skills, min_experience_years, status, source, version, updated_at, description, work_arrangement, questions)
+         VALUES (@id, @title, @company, @location, @employmentType, @requiredSkills, @preferredSkills, @minExperienceYears, @status, @source, @version, @updatedAt, @description, @workArrangement, @questions)
          ON CONFLICT(id) DO UPDATE SET
            title = excluded.title,
            company = excluded.company,
@@ -77,7 +83,10 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
            status = excluded.status,
            source = excluded.source,
            version = excluded.version,
-           updated_at = excluded.updated_at`
+           updated_at = excluded.updated_at,
+           description = excluded.description,
+           work_arrangement = excluded.work_arrangement,
+           questions = excluded.questions`
       )
       .run({
         id: job.id,
@@ -92,6 +101,9 @@ export class SqliteJobPostingRepository implements JobPostingRepository {
         source: job.source,
         version: job.version,
         updatedAt: job.updatedAt,
+        description: job.description ?? null,
+        workArrangement: job.workArrangement ?? null,
+        questions: JSON.stringify(job.questions ?? []),
       });
   }
 }

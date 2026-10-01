@@ -82,6 +82,31 @@ export interface CertificationRecord {
   credentialUrl: string | null;
 }
 
+/** Something the user built — a side project, open-source work, a capstone (SRS-002 portfolio data). */
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  role: string | null;
+  description: string | null;
+  url: string | null;
+  technologies: string[];
+  startDate: string | null;
+  endDate: string | null;
+}
+
+/** How employers reach the user. The account email is the default; this may override it for applications. */
+export interface ProfileContact {
+  email: string | null;
+  phone: string | null;
+}
+
+export interface ProfileLinks {
+  linkedin: string | null;
+  github: string | null;
+  portfolio: string | null;
+  website: string | null;
+}
+
 export interface CareerGoal {
   id: string;
   description: string;
@@ -125,6 +150,13 @@ export interface UserProfile {
   certifications: CertificationRecord[];
   careerGoals: CareerGoal[];
   preferences: CareerPreferences;
+  contact: ProfileContact;
+  links: ProfileLinks;
+  projects: ProjectRecord[];
+  /** Standalone achievements (awards, publications, results) not tied to one role. */
+  achievements: string[];
+  /** Areas the user wants to grow in (e.g. "LLM evaluation", "distributed systems"). */
+  interests: string[];
   status: ProfileStatus;
   version: number;
   createdAt: string;
@@ -141,4 +173,12 @@ export function emptyPreferences(): CareerPreferences {
     salaryPreference: null,
     relocationPreference: false,
   };
+}
+
+export function emptyContact(): ProfileContact {
+  return { email: null, phone: null };
+}
+
+export function emptyLinks(): ProfileLinks {
+  return { linkedin: null, github: null, portfolio: null, website: null };
 }

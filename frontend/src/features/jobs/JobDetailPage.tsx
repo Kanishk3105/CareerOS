@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { animate, useReducedMotion } from "motion/react";
-import { Button, EmptyState, ErrorState, LoadingBlock, Notice, SectionRule } from "../../components/ui/primitives";
+import { Button, ButtonLink, EmptyState, ErrorState, LoadingBlock, Notice, SectionRule } from "../../components/ui/primitives";
 import { Magnetic, Reveal } from "../../components/experience/motion";
 import { useToast } from "../../components/feedback/Toasts";
 import { MATCH_COLOR } from "../../components/three/universeLayout";
@@ -86,8 +86,9 @@ function MatchResult({ match, spell }: { match: JobMatch; spell: (skill: string)
 
   async function track() {
     try {
-      const app = await create.mutateAsync({ matchId: match.id });
-      notify("Now tracking this role.");
+      // Name the job explicitly: the backend refuses a match that belongs to another posting.
+      const app = await create.mutateAsync({ jobPostingId: match.jobId, matchId: match.id });
+      notify("Saved to your pipeline.");
       navigate(`/app/applications/${app.id}`, { viewTransition: true });
     } catch (err) {
       if (err instanceof ApiError && err.kind === "conflict" && typeof err.details?.existingApplicationId === "string") {
@@ -150,14 +151,19 @@ function MatchResult({ match, spell }: { match: JobMatch; spell: (skill: string)
         )}
         {existing ? (
           <Notice tone="warn">
-            You’re already tracking this role. <Link to={`/app/applications/${existing}`}>Open the application</Link>.
+            This role is already in your pipeline. <Link to={`/app/applications/${existing}`}>Open the application</Link>.
           </Notice>
         ) : (
-          <Magnetic>
-            <Button variant="signal" onClick={() => void track()} loading={create.isPending} data-cursor-label="Track">
-              Track this application
+          <div className="row wrap">
+            <Magnetic>
+              <ButtonLink to={`/app/jobs/${match.jobId}/apply`} variant="signal" cursorLabel="Apply">
+                Easy Apply
+              </ButtonLink>
+            </Magnetic>
+            <Button variant="ghost" onClick={() => void track()} loading={create.isPending} data-cursor-label="Save">
+              Save for later
             </Button>
-          </Magnetic>
+          </div>
         )}
         <p className="muted match__note">
           Scores compare the skills and experience in your profile with this posting’s listed requirements. They’re a guide to fit, not a prediction of an
@@ -168,13 +174,25 @@ function MatchResult({ match, spell }: { match: JobMatch; spell: (skill: string)
   );
 }
 
-export function JobDetailPage() {
+/**
+ * React Router reuses a route element when only its params change, so
+ * moving from one job to another (back/forward, in-page links) would keep
+ * the previous job's match and tracking state. Keying by job id gives
+ * every posting a fresh page.
+ */
+export function JobDetailRoute() {
   const { jobId = "" } = useParams();
+  return <JobDetailPage key={jobId} jobId={jobId} />;
+}
+
+export function JobDetailPage({ jobId }: { jobId: string }) {
   const job = useJob(jobId);
   const matches = useMatches(50);
   const run = useRunMatch(jobId);
   const previous = matches.data?.find((m) => m.jobId === jobId);
-  const current: JobMatch | undefined = run.data ?? previous;
+  // Never show (or apply with) a match computed for a different posting.
+  const fresh = run.data?.jobId === jobId ? run.data : undefined;
+  const current: JobMatch | undefined = fresh ?? previous;
 
   if (job.isPending) return <LoadingBlock label="Loading role" />;
   if (job.isError) {
@@ -206,7 +224,20 @@ export function JobDetailPage() {
             {j.minExperienceYears !== null && ` · ${j.minExperienceYears}+ years`}
             {j.status !== "ACTIVE" && ` · ${humanize(j.status)}`}
           </p>
+          {j.description && <p className="detail__desc">{j.description}</p>}
         </div>
+        {j.status === "ACTIVE" && (
+          <div className="detail__cta">
+            <Magnetic>
+              <ButtonLink to={`/app/jobs/${j.id}/apply`} variant="signal" size="l" cursorLabel="Apply">
+                Easy Apply
+              </ButtonLink>
+            </Magnetic>
+            <p className="label">
+              {j.questions.length ? `${j.questions.length} question${j.questions.length === 1 ? "" : "s"} · most answered from your profile` : "No extra questions"}
+            </p>
+          </div>
+        )}
       </header>
 
       <div className="detail__cols">
@@ -243,6 +274,20 @@ export function JobDetailPage() {
               <ul className="apps__tags req-list">
                 {j.preferredSkills.map((s) => (
                   <li key={s}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {j.questions.length > 0 && (
+            <div>
+              <p className="label">This application asks</p>
+              <ul className="detail__questions">
+                {j.questions.map((q) => (
+                  <li key={q.key}>
+                    {q.label}
+                    {!q.required && <span className="label"> · optional</span>}
+                    {q.sensitive && <span className="label signal"> · you confirm it</span>}
+                  </li>
                 ))}
               </ul>
             </div>

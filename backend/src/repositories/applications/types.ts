@@ -7,6 +7,7 @@ import {
   StatusChange,
 } from "../../domain/applications/types";
 import { EmploymentType, WorkArrangement } from "../../domain/profile/types";
+import { ApplicationSubmission } from "../../domain/apply/types";
 
 export type ApplicationSortField = "createdAt" | "updatedAt" | "lastActivityAt" | "appliedAt" | "company" | "status" | "priority" | "nextDeadline";
 export type SortOrder = "asc" | "desc";
@@ -60,6 +61,17 @@ export interface JobApplicationRepository {
   changeStatus(application: JobApplication, expectedVersion: number, change: StatusChange): Promise<boolean>;
   list(userId: string, query: ApplicationListQuery): Promise<ApplicationListResult>;
   findActiveDuplicate(userId: string, criteria: DuplicateCriteria): Promise<JobApplication | null>;
+
+  /**
+   * Easy Apply: records a submission in one transaction — inserts the
+   * application (`expectedVersion` null) or updates the saved one, appends
+   * the status change, and stores the submission snapshot. Returns false
+   * (writing nothing) when the saved application changed concurrently.
+   * Throws a ConflictError-able unique violation for a reused idempotency key.
+   */
+  submit(params: { application: JobApplication; expectedVersion: number | null; statusChange: StatusChange; submission: ApplicationSubmission }): Promise<boolean>;
+  findSubmissionByIdempotencyKey(userId: string, idempotencyKey: string): Promise<ApplicationSubmission | null>;
+  listSubmissions(applicationId: string): Promise<ApplicationSubmission[]>;
 
   listStatusHistory(applicationId: string): Promise<StatusChange[]>;
   listStatusHistoryForUser(userId: string): Promise<StatusChange[]>;

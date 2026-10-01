@@ -15,7 +15,7 @@ import { createDatabase } from "../src/repositories/sqlite/db";
 import { SqliteUserProfileRepository } from "../src/repositories/sqlite/userProfileRepository";
 import { SqliteMemoryItemRepository } from "../src/repositories/sqlite/memoryItemRepository";
 import { SqliteJobPostingRepository } from "../src/repositories/sqlite/jobPostingRepository";
-import { emptyPreferences } from "../src/domain/profile/types";
+import { emptyPreferences, emptyContact, emptyLinks } from "../src/domain/profile/types";
 import { MemoryCategory, MemoryItem } from "../src/domain/memory/types";
 
 const PORT = 4567;
@@ -76,6 +76,7 @@ async function main(): Promise<void> {
     certifications: [],
     careerGoals: [],
     preferences: { ...emptyPreferences(), preferredLocations: ["Remote"] },
+    contact: emptyContact(), links: emptyLinks(), projects: [], achievements: [], interests: [],
     status: "INCOMPLETE",
     version: 1,
     createdAt: now,

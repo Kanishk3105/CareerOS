@@ -53,12 +53,13 @@ export const STATUS_ORDER: ApplicationStatus[] = [
   "ARCHIVED",
 ];
 
+/** Pipeline vocabulary shown to people (the API keeps its stable status codes). */
 export const STATUS_LABEL: Record<ApplicationStatus, string> = {
-  PLANNED: "Planned",
-  DRAFT: "Draft",
+  PLANNED: "Saved",
+  DRAFT: "Preparing",
   APPLIED: "Applied",
-  SCREENING: "Screening",
-  INTERVIEWING: "Interviewing",
+  SCREENING: "Assessment",
+  INTERVIEWING: "Interview",
   OFFER: "Offer",
   ACCEPTED: "Accepted",
   REJECTED: "Rejected",

@@ -1,0 +1,69 @@
+.marquee {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.marquee__viewport {
+  position: relative;
+  overflow: hidden;
+  /* Vertical room so chip borders and focus rings are never clipped. */
+  padding: 6px 0;
+  border-radius: var(--radius-sm);
+  touch-action: pan-y;
+}
+.marquee.is-animated .marquee__viewport {
+  cursor: grab;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.marquee.is-animated .marquee__viewport:active {
+  cursor: grabbing;
+}
+.marquee__viewport:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.marquee__track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+.marquee__list {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0 10px 0 0;
+  list-style: none;
+}
+.marquee.is-static .marquee__track {
+  width: auto;
+}
+.marquee.is-static .marquee__list {
+  flex-wrap: wrap;
+}
+.marquee__list > li {
+  flex: none;
+  user-select: none;
+}
+.marquee__controls {
+  display: flex;
+  justify-content: flex-end;
+}
+.marquee__toggle {
+  min-height: 32px;
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--paper-2);
+}
+.marquee__toggle:hover {
+  color: var(--paper);
+  border-color: var(--paper-2);
+}
+.marquee__toggle[aria-pressed="true"] {
+  color: var(--signal);
+  border-color: rgba(200, 255, 46, 0.5);
+}

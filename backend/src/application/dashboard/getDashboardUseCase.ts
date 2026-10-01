@@ -2,6 +2,7 @@ import { UserProfileRepository } from "../../repositories/profile/types";
 import { MemoryItemRepository } from "../../repositories/memory/types";
 import { MatchResultRepository } from "../../repositories/types";
 import { JobApplicationRepository } from "../../repositories/applications/types";
+import { InterviewRepository } from "../../repositories/sqlite/interviewRepository";
 import { calculateCompleteness } from "../../services/profile/completenessService";
 import { calculateDashboardActions } from "../../services/dashboard/actionService";
 import { computeApplicationAnalytics } from "../../services/applications/analyticsService";
@@ -11,6 +12,7 @@ import {
   CareerGoalSummary,
   DashboardResponse,
   DashboardSection,
+  InterviewPrepSummary,
   ProfileSummary,
   RecommendationSummary,
 } from "../../domain/dashboard/types";
@@ -20,6 +22,8 @@ export interface DashboardDeps {
   memoryItemRepository: MemoryItemRepository;
   matchResultRepository: MatchResultRepository;
   jobApplicationRepository: JobApplicationRepository;
+  /** Optional until every deployment has the Interview Preparation module. */
+  interviewRepository?: InterviewRepository;
   clock: () => Date;
 }
 
@@ -112,6 +116,17 @@ export class GetDashboardUseCase {
       data: null,
     });
 
+    let interviews: DashboardSection<InterviewPrepSummary[] | null> = notAvailable("Interview Preparation");
+    if (this.deps.interviewRepository) {
+      const preps = (await this.deps.interviewRepository.listByUser(userId)).filter((p) => p.status === "ACTIVE");
+      interviews = {
+        status: preps.length ? "OK" : "EMPTY",
+        source: "Interview Preparation",
+        message: preps.length ? null : "No interview preparation in progress",
+        data: preps.map((p) => ({ prepId: p.id, company: p.company, role: p.role, interviewType: p.interviewType, interviewAt: p.interviewAt, applicationId: p.applicationId })),
+      };
+    }
+
     const applicationsSection: DashboardSection<ApplicationSummary> = {
       status: applications.total > 0 ? "OK" : "EMPTY",
       source: "Job Application Manager",
@@ -124,7 +139,7 @@ export class GetDashboardUseCase {
       careerGoals,
       recommendations,
       applications: applicationsSection,
-      interviews: notAvailable("Interview Preparation"),
+      interviews,
       aiCoaching: notAvailable("AI Career Coach"),
       notifications: notAvailable("Notifications"),
       actions: calculateDashboardActions(profileSummary, careerGoalSummaries, recommendationSummaries, applications),

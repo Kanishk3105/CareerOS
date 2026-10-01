@@ -28,8 +28,8 @@ export class NotFoundError extends AppError {
 }
 
 export class ValidationError extends AppError {
-  constructor(message = "Invalid request") {
-    super("VALIDATION_ERROR", message, 422);
+  constructor(message = "Invalid request", details?: Record<string, unknown>) {
+    super("VALIDATION_ERROR", message, 422, details);
   }
 }
 

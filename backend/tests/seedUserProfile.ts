@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 import { SqliteUserProfileRepository } from "../src/repositories/sqlite/userProfileRepository";
-import { UserProfile, emptyPreferences } from "../src/domain/profile/types";
+import { UserProfile, emptyContact, emptyLinks, emptyPreferences } from "../src/domain/profile/types";
 import { CareerProfile } from "../src/domain/matching/types";
 
 /**
@@ -34,7 +34,13 @@ export async function seedCareerProfile(db: Database.Database, cp: CareerProfile
       ...emptyPreferences(),
       preferredLocations: cp.preferredLocations,
       workArrangement: cp.remoteOnly ? "REMOTE" : null,
+      targetRoles: cp.targetRoles ?? [],
     },
+    contact: emptyContact(),
+    links: emptyLinks(),
+    projects: [],
+    achievements: [],
+    interests: [],
     status: "INCOMPLETE",
     version: cp.version,
     createdAt: cp.updatedAt,

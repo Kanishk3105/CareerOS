@@ -7,12 +7,13 @@ import {
   Confidence,
   Recommendation,
 } from "../../domain/matching/types";
+import { canonicalSkill } from "../resumes/skillVocabulary";
 
 /**
  * Bumped whenever scoring behavior changes so persisted matches stay
  * traceable to the algorithm version that produced them (ARCH-010 §83).
  */
-export const ALGORITHM_VERSION = "job-matching-v1";
+export const ALGORITHM_VERSION = "job-matching-v2";
 
 export interface ComputedMatch {
   score: number;
@@ -28,8 +29,9 @@ const WEIGHT_EXPERIENCE = 0.2;
 const WEIGHT_ROLE = 0.15;
 const WEIGHT_LOCATION = 0.1;
 
+/** v2: known aliases collapse to one spelling ("Postgres" = "PostgreSQL", "K8s" = "Kubernetes"). */
 function normalizeSkill(skill: string): string {
-  return skill.trim().toLowerCase();
+  return (canonicalSkill(skill) ?? skill).trim().toLowerCase();
 }
 
 function uniqueSorted(values: string[]): string[] {
@@ -43,7 +45,7 @@ function uniqueSorted(values: string[]): string[] {
  */
 export function computeMatch(
   profile: CareerProfile,
-  memory: CareerMemory,
+  memory: CareerMemory | null,
   job: JobPosting
 ): ComputedMatch {
   const profileSkills = new Set(uniqueSorted(profile.skills));
@@ -70,7 +72,8 @@ export function computeMatch(
   }
 
   const normalizedTitle = job.title.trim().toLowerCase();
-  const targetRoles = uniqueSorted(memory.targetRoles);
+  // Target roles come from the profile first; career memory the user shared for matching adds to them.
+  const targetRoles = Array.from(new Set([...(profile.targetRoles ?? []), ...(memory?.targetRoles ?? [])].map((r) => r.trim().toLowerCase()))).filter(Boolean).sort();
   const roleMatches = targetRoles.some((role) => normalizedTitle.includes(role));
   const roleScore = targetRoles.length === 0 ? 0.6 : roleMatches ? 1 : 0.4;
 

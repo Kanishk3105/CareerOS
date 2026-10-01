@@ -75,6 +75,37 @@ import { ListActivityUseCase } from "./application/activity/listActivityUseCase"
 import { CatalogController } from "./api/controllers/catalogController";
 import { createCatalogRoutes } from "./api/routes/catalogRoutes";
 
+import { SqliteResumeRepository } from "./repositories/sqlite/resumeRepository";
+import {
+  DeleteResumeUseCase,
+  GetResumeFileUseCase,
+  GetResumeUseCase,
+  ListResumesUseCase,
+  ResumeDeps,
+  UpdateResumeUseCase,
+  UploadResumeUseCase,
+} from "./application/resumes/resumeUseCases";
+import { ApplyResumeToProfileUseCase } from "./application/resumes/applyResumeToProfileUseCase";
+import { ResumeController } from "./api/controllers/resumeController";
+import { createResumeRoutes } from "./api/routes/resumeRoutes";
+
+import { SqliteAnswerRepository } from "./repositories/sqlite/answerRepository";
+import { CareerContextDeps, GetNextActionsUseCase, GetReadinessUseCase, GetRecommendationsUseCase } from "./application/career/careerContext";
+import { DeleteAnswerUseCase, ListAnswersUseCase, SaveAnswerUseCase } from "./application/apply/answerUseCases";
+import { ListSubmissionsUseCase, PrepareEasyApplyUseCase, SubmitEasyApplyUseCase } from "./application/apply/easyApplyUseCases";
+import { CareerController } from "./api/controllers/careerController";
+import { createCareerRoutes } from "./api/routes/careerRoutes";
+
+import { SqliteAgentRepository } from "./repositories/sqlite/agentRepository";
+import { AgentService } from "./application/agents/agentUseCases";
+import { AgentController } from "./api/controllers/agentController";
+import { createAgentRoutes } from "./api/routes/agentRoutes";
+
+import { SqliteInterviewRepository } from "./repositories/sqlite/interviewRepository";
+import { InterviewService } from "./application/interviews/interviewUseCases";
+import { InterviewController } from "./api/controllers/interviewController";
+import { createInterviewRoutes } from "./api/routes/interviewRoutes";
+
 import { GetDashboardUseCase } from "./application/dashboard/getDashboardUseCase";
 import { DashboardController } from "./api/controllers/dashboardController";
 import { createDashboardRoutes } from "./api/routes/dashboardRoutes";
@@ -95,6 +126,10 @@ export interface BuiltApp {
     userProfile: SqliteUserProfileRepository;
     memoryItem: SqliteMemoryItemRepository;
     jobApplication: SqliteJobApplicationRepository;
+    resume: SqliteResumeRepository;
+    answer: SqliteAnswerRepository;
+    agent: SqliteAgentRepository;
+    interview: SqliteInterviewRepository;
   };
 }
 
@@ -166,10 +201,34 @@ export function buildApp(dbPath: string, options: BuildAppOptions = {}): BuiltAp
     clock: () => new Date(),
     idGenerator: () => randomUUID(),
   };
+  const createProfileUseCase = new CreateProfileUseCase(profileDeps);
+  const updateProfileUseCase = new UpdateProfileUseCase(profileDeps);
   const profileController = new ProfileController({
-    createProfileUseCase: new CreateProfileUseCase(profileDeps),
+    createProfileUseCase,
     getOwnProfileUseCase: new GetOwnProfileUseCase(profileDeps),
-    updateProfileUseCase: new UpdateProfileUseCase(profileDeps),
+    updateProfileUseCase,
+  });
+
+  // --- Resumes (feed the profile after review; referenced by applications) ---
+  const resumeRepository = new SqliteResumeRepository(db);
+  const resumeDeps: ResumeDeps = {
+    resumeRepository,
+    auditEventRepository,
+    clock: () => new Date(),
+    idGenerator: () => randomUUID(),
+  };
+  const resumeController = new ResumeController({
+    uploadResumeUseCase: new UploadResumeUseCase(resumeDeps),
+    listResumesUseCase: new ListResumesUseCase(resumeDeps),
+    getResumeUseCase: new GetResumeUseCase(resumeDeps),
+    getResumeFileUseCase: new GetResumeFileUseCase(resumeDeps),
+    updateResumeUseCase: new UpdateResumeUseCase(resumeDeps),
+    deleteResumeUseCase: new DeleteResumeUseCase(resumeDeps),
+    applyResumeToProfileUseCase: new ApplyResumeToProfileUseCase(
+      { ...resumeDeps, userProfileRepository },
+      createProfileUseCase,
+      updateProfileUseCase
+    ),
   });
 
   // --- Career Memory module ---
@@ -218,6 +277,54 @@ export function buildApp(dbPath: string, options: BuildAppOptions = {}): BuiltAp
     listActivityUseCase: new ListActivityUseCase(auditEventRepository),
   });
 
+  // --- Interview preparation (SRS-006) ---
+  const interviewRepository = new SqliteInterviewRepository(db);
+  const interviewController = new InterviewController(
+    new InterviewService({
+      interviewRepository,
+      jobApplicationRepository,
+      jobPostingRepository,
+      userProfileRepository,
+      auditEventRepository,
+      clock: () => new Date(),
+      idGenerator: () => randomUUID(),
+    })
+  );
+
+  // --- Career intelligence: readiness, recommendations, next actions, Easy Apply ---
+  const answerRepository = new SqliteAnswerRepository(db);
+  const careerDeps: CareerContextDeps = {
+    userRepository,
+    userProfileRepository,
+    careerProfileRepository,
+    careerMemoryRepository,
+    resumeRepository,
+    answerRepository,
+    jobPostingRepository,
+    jobApplicationRepository,
+    matchResultRepository,
+    auditEventRepository,
+    interviewRepository,
+    clock: () => new Date(),
+    idGenerator: () => randomUUID(),
+  };
+  const prepareEasyApplyUseCase = new PrepareEasyApplyUseCase(careerDeps);
+  const agentRepository = new SqliteAgentRepository(db);
+  const agentController = new AgentController(
+    new AgentService({ ...careerDeps, agentRepository }, prepareEasyApplyUseCase, new CreateApplicationUseCase(applicationDeps))
+  );
+  const careerController = new CareerController({
+    getReadinessUseCase: new GetReadinessUseCase(careerDeps),
+    getRecommendationsUseCase: new GetRecommendationsUseCase(careerDeps),
+    getNextActionsUseCase: new GetNextActionsUseCase(careerDeps),
+    listAnswersUseCase: new ListAnswersUseCase(careerDeps),
+    saveAnswerUseCase: new SaveAnswerUseCase(careerDeps),
+    deleteAnswerUseCase: new DeleteAnswerUseCase(careerDeps),
+    prepareEasyApplyUseCase,
+    submitEasyApplyUseCase: new SubmitEasyApplyUseCase(careerDeps),
+    listSubmissionsUseCase: new ListSubmissionsUseCase(careerDeps),
+  });
+
   // --- Career Dashboard module (pure aggregator; owns no data) ---
   const dashboardController = new DashboardController(
     new GetDashboardUseCase({
@@ -225,6 +332,7 @@ export function buildApp(dbPath: string, options: BuildAppOptions = {}): BuiltAp
       memoryItemRepository,
       matchResultRepository,
       jobApplicationRepository,
+      interviewRepository,
       clock: () => new Date(),
     })
   );
@@ -238,10 +346,14 @@ export function buildApp(dbPath: string, options: BuildAppOptions = {}): BuiltAp
   app.get("/health", (_req, res) => res.status(200).json({ status: "ok" }));
   app.use("/api/v1/auth", createAuthRoutes(authController, authMiddlewareOptions));
   app.use("/api/v1", createProfileRoutes(profileController, authMiddlewareOptions));
+  app.use("/api/v1", createResumeRoutes(resumeController, authMiddlewareOptions));
   app.use("/api/v1", createMemoryRoutes(memoryController, authMiddlewareOptions));
   app.use("/api/v1", createJobMatchingRoutes(jobMatchingController, authMiddlewareOptions));
   app.use("/api/v1", createApplicationRoutes(applicationController, authMiddlewareOptions));
   app.use("/api/v1", createCatalogRoutes(catalogController, authMiddlewareOptions));
+  app.use("/api/v1", createCareerRoutes(careerController, authMiddlewareOptions));
+  app.use("/api/v1", createAgentRoutes(agentController, authMiddlewareOptions));
+  app.use("/api/v1", createInterviewRoutes(interviewController, authMiddlewareOptions));
   app.use("/api/v1", createDashboardRoutes(dashboardController, authMiddlewareOptions));
   app.use(errorHandler);
 
@@ -261,6 +373,10 @@ export function buildApp(dbPath: string, options: BuildAppOptions = {}): BuiltAp
       userProfile: userProfileRepository,
       memoryItem: memoryItemRepository,
       jobApplication: jobApplicationRepository,
+      resume: resumeRepository,
+      answer: answerRepository,
+      agent: agentRepository,
+      interview: interviewRepository,
     },
   };
 }

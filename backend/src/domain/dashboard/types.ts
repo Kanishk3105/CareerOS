@@ -76,12 +76,22 @@ export interface DashboardAction {
   priority: "HIGH" | "MEDIUM" | "LOW";
 }
 
+/** Upcoming interview preparation (SRS-006 §36), owned by Interview Preparation. */
+export interface InterviewPrepSummary {
+  prepId: string;
+  company: string;
+  role: string;
+  interviewType: string;
+  interviewAt: string | null;
+  applicationId: string | null;
+}
+
 export interface DashboardResponse {
   profile: DashboardSection<ProfileSummary | null>;
   careerGoals: DashboardSection<CareerGoalSummary[]>;
   recommendations: DashboardSection<RecommendationSummary[]>;
   applications: DashboardSection<ApplicationSummary>;
-  interviews: DashboardSection<null>;
+  interviews: DashboardSection<InterviewPrepSummary[] | null>;
   aiCoaching: DashboardSection<null>;
   notifications: DashboardSection<null>;
   actions: DashboardAction[];

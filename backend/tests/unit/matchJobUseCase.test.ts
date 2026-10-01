@@ -59,7 +59,7 @@ describe("MatchJobUseCase", () => {
       memoryVersion: 1,
       jobId: "job-1",
       jobVersion: 1,
-      algorithmVersion: "job-matching-v1",
+      algorithmVersion: "job-matching-v2",
       computedAt: "2026-06-15T12:00:00.000Z",
     });
 
@@ -93,11 +93,12 @@ describe("MatchJobUseCase", () => {
     await expect(useCase.execute("user-1", "job-1")).rejects.toThrow(NotFoundError);
   });
 
-  it("throws NotFoundError when the authenticated user has no career memory", async () => {
+  it("matches from the profile alone when the user has shared no career memory", async () => {
     await seedCareerProfile(db, makeProfile({ userId: "user-1" }));
     jobs.upsert(makeJob({ id: "job-1" }));
 
-    await expect(useCase.execute("user-1", "job-1")).rejects.toThrow(NotFoundError);
+    const match = await useCase.execute("user-1", "job-1");
+    expect(match.provenance).toMatchObject({ memoryId: "none", memoryVersion: 0 });
   });
 
   it("throws NotFoundError for an unknown job id", async () => {

@@ -9,6 +9,8 @@
 import { createDatabase } from "../src/repositories/sqlite/db";
 import { SqliteJobPostingRepository } from "../src/repositories/sqlite/jobPostingRepository";
 import { JobPosting } from "../src/domain/matching/types";
+import { JobQuestion } from "../src/domain/apply/types";
+import { jobSpecificQuestion, standardQuestion } from "../src/services/apply/questionCatalog";
 
 const dbPath = process.env.DB_PATH;
 if (!dbPath || dbPath === ":memory:") {
@@ -45,11 +47,41 @@ const SEEDS: Seed[] = [
   ["Cloud Engineer (Part-time)", "Saltmarsh Energy", "Oslo", "part-time", ["AWS", "Python"], ["Terraform"], 2],
 ];
 
+const EU = new Set(["Berlin", "Amsterdam", "Lisbon", "Munich", "Barcelona", "Dublin", "Stockholm"]);
+const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
+const orFormat = new Intl.ListFormat("en", { type: "disjunction" });
+
+/** What applying asks, following the patterns real application forms use for each location and role type. */
+function questionsFor([title, company, location, type]: Seed, index: number): JobQuestion[] {
+  const q: JobQuestion[] = [standardQuestion("years_experience"), standardQuestion("linkedin_url", false)];
+  if (/engineer|developer/i.test(title)) q.push(standardQuestion("github_url", false));
+  if (EU.has(location)) q.push(standardQuestion("work_authorization:EU"), standardQuestion("requires_sponsorship:EU"));
+  else if (location === "London") q.push(standardQuestion("work_authorization:UK"), standardQuestion("requires_sponsorship:UK"));
+  else if (location === "Toronto") q.push(standardQuestion("work_authorization:CA"));
+  else q.push(standardQuestion("timezone_overlap:CET"));
+  if (location !== "Remote") q.push(standardQuestion("willing_to_relocate"));
+  if (/reliability|platform|infrastructure|devops/i.test(title)) q.push(standardQuestion("on_call"));
+  if (type !== "internship") q.push(standardQuestion("notice_period"));
+  // Some employers ask for salary expectations up front; most don't.
+  if (index % 3 === 0) q.push(standardQuestion("salary_expectation"));
+  if (index % 4 === 1) q.push(jobSpecificQuestion("why_company", `What draws you to ${company}?`));
+  if (index % 5 === 2) q.push(standardQuestion("gender_identity", false));
+  return q;
+}
+
+function describe([title, company, location, type, required, preferred, years]: Seed): string {
+  const where = location === "Remote" ? "remotely" : `in ${location}`;
+  const experience = years ? ` It asks for at least ${years} years of experience.` : "";
+  const plus = preferred.length ? ` Experience with ${orFormat.format(preferred)} is a plus.` : "";
+  return `${company} is hiring a ${title} (${type}) to work ${where}. The role centres on ${listFormat.format(required)}.${plus}${experience}`;
+}
+
 const db = createDatabase(dbPath);
 const repo = new SqliteJobPostingRepository(db);
 const now = Date.now();
 
-SEEDS.forEach(([title, company, location, type, required, preferred, years], i) => {
+SEEDS.forEach((seed, i) => {
+  const [title, company, location, type, required, preferred, years] = seed;
   const posting: JobPosting = {
     id: `seed-job-${String(i + 1).padStart(2, "0")}`,
     title,
@@ -61,7 +93,10 @@ SEEDS.forEach(([title, company, location, type, required, preferred, years], i) 
     minExperienceYears: years,
     status: "ACTIVE",
     source: "dev-seed",
-    version: 1,
+    description: describe(seed),
+    workArrangement: location === "Remote" ? "REMOTE" : "ONSITE",
+    questions: questionsFor(seed, i),
+    version: 2,
     // Staggered so "newest first" ordering is meaningful.
     updatedAt: new Date(now - i * 3_600_000).toISOString(),
   };

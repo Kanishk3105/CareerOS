@@ -49,9 +49,6 @@ export class MatchJobUseCase {
     if (!profile) {
       throw new NotFoundError("Career profile not found for authenticated user");
     }
-    if (!memory) {
-      throw new NotFoundError("Career memory not found for authenticated user");
-    }
     if (!job) {
       throw new NotFoundError("Job posting not found");
     }
@@ -63,9 +60,10 @@ export class MatchJobUseCase {
         profileId: profile.id,
         profileVersion: profile.version,
         profileUpdatedAt: profile.updatedAt,
-        memoryId: memory.id,
-        memoryVersion: memory.version,
-        memoryUpdatedAt: memory.updatedAt,
+        // Career memory is optional context; "none" records that the match used the profile alone.
+        memoryId: memory?.id ?? "none",
+        memoryVersion: memory?.version ?? 0,
+        memoryUpdatedAt: memory?.updatedAt ?? profile.updatedAt,
         jobId: job.id,
         jobVersion: job.version,
         jobUpdatedAt: job.updatedAt,

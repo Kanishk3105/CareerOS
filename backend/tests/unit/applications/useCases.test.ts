@@ -132,6 +132,45 @@ describe("Job Application Manager use cases", () => {
       await expect(create("user-2", { matchId: "match-1" })).rejects.toThrow(NotFoundError);
     });
 
+    it("refuses a match from another posting when the client names the job it is applying to", async () => {
+      // Regression: a stale match from job A was sent while the user was on job B.
+      jobs.upsert(makeJob({ id: "job-a", company: "Alpha", title: "Platform Engineer" }));
+      jobs.upsert(makeJob({ id: "job-b", company: "Beta", title: "Data Engineer" }));
+      await matches.save({
+        id: "match-a",
+        userId: "user-1",
+        jobId: "job-a",
+        score: 80,
+        matchedRequirements: [],
+        missingRequirements: [],
+        risks: [],
+        recommendation: "STRONG_MATCH",
+        confidence: "HIGH",
+        provenance: {
+          profileId: "p",
+          profileVersion: 1,
+          profileUpdatedAt: NOW.toISOString(),
+          memoryId: "m",
+          memoryVersion: 1,
+          memoryUpdatedAt: NOW.toISOString(),
+          jobId: "job-a",
+          jobVersion: 1,
+          jobUpdatedAt: NOW.toISOString(),
+          algorithmVersion: "v1",
+          computedAt: NOW.toISOString(),
+        },
+        createdAt: NOW.toISOString(),
+      });
+
+      const wrong = create("user-1", { jobPostingId: "job-b", matchId: "match-a" });
+      await expect(wrong).rejects.toThrow(ValidationError);
+      await wrong.catch((err: ValidationError) => expect(err.details).toEqual({ jobPostingId: "job-b", matchJobPostingId: "job-a" }));
+      expect(db.prepare("SELECT COUNT(*) AS n FROM job_applications").get()).toEqual({ n: 0 });
+
+      const right = await create("user-1", { jobPostingId: "job-a", matchId: "match-a" });
+      expect(right).toMatchObject({ jobPostingId: "job-a", sourceMatchId: "match-a", companyName: "Alpha", jobTitle: "Platform Engineer" });
+    });
+
     it("refuses an exact duplicate, pointing at the existing application", async () => {
       const first = await create("user-1", { companyName: "Acme", jobTitle: "Backend Engineer" });
       const attempt = create("user-1", { companyName: " acme ", jobTitle: "BACKEND ENGINEER" });

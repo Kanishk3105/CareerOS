@@ -1,10 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { CareerGoal, CertificationRecord, EducationRecord, EmploymentRecord, UserProfile, emptyPreferences } from "../../domain/profile/types";
+import {
+  CareerGoal,
+  CertificationRecord,
+  EducationRecord,
+  EmploymentRecord,
+  ProjectRecord,
+  UserProfile,
+  emptyContact,
+  emptyLinks,
+  emptyPreferences,
+} from "../../domain/profile/types";
 import { ProfileInput } from "../../services/profile/validation";
 
 function withIds<T extends { id?: string }>(items: Array<Partial<T>> | undefined): T[] | undefined {
   if (!items) return undefined;
   return items.map((item) => ({ ...(item as T), id: item.id ?? randomUUID() }));
+}
+
+/** Drops keys the client didn't send so a partial object never clears siblings. */
+function definedOnly<T extends object>(value: T): Partial<T> {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
 /**
@@ -45,6 +60,21 @@ export function mergeProfileInput(base: UserProfile, input: ProfileInput): UserP
     certifications:
       (withIds<CertificationRecord>(input.certifications) as CertificationRecord[] | undefined) ?? base.certifications,
     careerGoals: (withIds<CareerGoal>(input.careerGoals) as CareerGoal[] | undefined) ?? base.careerGoals,
+    contact: input.contact ? { ...emptyContact(), ...base.contact, ...definedOnly(input.contact) } : base.contact,
+    links: input.links ? { ...emptyLinks(), ...base.links, ...definedOnly(input.links) } : base.links,
+    projects:
+      input.projects?.map((p) => ({
+        id: p.id ?? randomUUID(),
+        name: p.name ?? "",
+        role: p.role ?? null,
+        description: p.description ?? null,
+        url: p.url ?? null,
+        technologies: p.technologies ?? [],
+        startDate: p.startDate ?? null,
+        endDate: p.endDate ?? null,
+      })) ?? base.projects,
+    achievements: input.achievements?.map((a) => a.trim()) ?? base.achievements,
+    interests: input.interests?.map((i) => i.trim()) ?? base.interests,
     preferences: input.preferences
       ? {
           ...emptyPreferences(),

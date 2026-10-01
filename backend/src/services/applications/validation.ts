@@ -377,9 +377,6 @@ export function validateCreateApplication(input: unknown, now: Date): { problems
   const status = c.enumValue(body.status, "status", INITIAL_STATUSES) ?? undefined;
   const jobPostingId = c.text(body.jobPostingId, "jobPostingId", MAX_SHORT_TEXT) ?? undefined;
   const matchId = c.text(body.matchId, "matchId", MAX_SHORT_TEXT) ?? undefined;
-  if (jobPostingId && matchId) {
-    c.add("Provide either jobPostingId or matchId, not both");
-  }
   if (body.allowDuplicate !== undefined && typeof body.allowDuplicate !== "boolean") {
     c.add("allowDuplicate must be a boolean");
   }

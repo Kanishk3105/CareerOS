@@ -41,6 +41,11 @@ export interface RequestOptions {
   /** Attach the access token and refresh on 401. Defaults to true. */
   auth?: boolean;
   timeoutMs?: number;
+  /** Send this file as the raw request body (uploads) instead of JSON. */
+  file?: Blob;
+  headers?: Record<string, string>;
+  /** Return the response body as a Blob (file downloads). */
+  blob?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -101,15 +106,16 @@ async function send(method: string, url: string, options: RequestOptions): Promi
   const onAbort = () => controller.abort(options.signal?.reason);
   options.signal?.addEventListener("abort", onAbort);
 
-  const headers: Record<string, string> = { Accept: "application/json", ...WEB_CLIENT_HEADERS };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const headers: Record<string, string> = { Accept: "application/json", ...WEB_CLIENT_HEADERS, ...options.headers };
+  if (options.file) headers["Content-Type"] = options.file.type || "application/octet-stream";
+  else if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.auth !== false && grant) headers.Authorization = `Bearer ${grant.accessToken}`;
 
   try {
     return await fetch(url, {
       method,
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : null,
+      body: options.file ?? (options.body !== undefined ? JSON.stringify(options.body) : null),
       signal: controller.signal,
       credentials: "same-origin",
     });
@@ -148,6 +154,7 @@ export async function request<T>(method: string, path: string, options: RequestO
     }
   }
 
+  if (res.ok && options.blob) return (await res.blob()) as T;
   const body = await parse(res);
   if (!res.ok) {
     const error = errorFromResponse(res.status, body);
@@ -162,4 +169,9 @@ export const api = {
   post: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("POST", path, { ...options, body }),
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PATCH", path, { ...options, body }),
   delete: <T>(path: string, options?: RequestOptions) => request<T>("DELETE", path, options),
+  blob: (path: string, options?: RequestOptions) => request<Blob>("GET", path, { ...options, blob: true }),
+  put: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PUT", path, { ...options, body }),
+  /** Uploads can be several MB on a slow connection: allow a minute. */
+  upload: <T>(path: string, file: File, options?: RequestOptions) =>
+    request<T>("POST", path, { timeoutMs: 60_000, ...options, file, headers: { "X-File-Name": encodeURIComponent(file.name), ...options?.headers } }),
 };

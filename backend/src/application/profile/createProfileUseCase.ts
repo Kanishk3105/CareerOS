@@ -1,4 +1,4 @@
-import { UserProfile, emptyPreferences } from "../../domain/profile/types";
+import { UserProfile, emptyPreferences, emptyContact, emptyLinks } from "../../domain/profile/types";
 import { ConflictError, ValidationError } from "../../common/errors";
 import { validateProfileInput, ProfileInput } from "../../services/profile/validation";
 import { calculateCompleteness, COMPLETE_THRESHOLD_PERCENTAGE } from "../../services/profile/completenessService";
@@ -43,6 +43,11 @@ export class CreateProfileUseCase {
       certifications: [],
       careerGoals: [],
       preferences: emptyPreferences(),
+      contact: emptyContact(),
+      links: emptyLinks(),
+      projects: [],
+      achievements: [],
+      interests: [],
       status: "INCOMPLETE",
       version: 1,
       createdAt: now.toISOString(),

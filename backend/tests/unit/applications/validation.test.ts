@@ -113,9 +113,10 @@ describe("validateCreateApplication", () => {
     expect(validateCreateApplication({ companyName: "A", appliedAt: "2026-06-16" }, NOW).problems).toEqual([]);
   });
 
-  it("refuses jobPostingId and matchId together", () => {
-    const { problems } = validateCreateApplication({ jobPostingId: "job-1", matchId: "m-1" }, NOW);
-    expect(problems).toContain("Provide either jobPostingId or matchId, not both");
+  it("accepts jobPostingId and matchId together (the use case checks they agree)", () => {
+    const { problems, value } = validateCreateApplication({ jobPostingId: "job-1", matchId: "m-1" }, NOW);
+    expect(problems).toEqual([]);
+    expect(value).toMatchObject({ jobPostingId: "job-1", matchId: "m-1" });
   });
 });
 

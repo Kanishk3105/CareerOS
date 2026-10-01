@@ -8,6 +8,7 @@ export function makeProfile(overrides: Partial<CareerProfile> = {}): CareerProfi
     experienceYears: 3,
     preferredLocations: ["Remote"],
     remoteOnly: false,
+    targetRoles: [],
     version: 1,
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -41,6 +42,9 @@ export function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
     source: "internal",
     version: 1,
     updatedAt: "2026-01-01T00:00:00.000Z",
+    description: null,
+    workArrangement: null,
+    questions: [],
     ...overrides,
   };
 }

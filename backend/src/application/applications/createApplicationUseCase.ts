@@ -55,6 +55,15 @@ export class CreateApplicationUseCase {
       if (!match || match.userId !== userId) {
         throw new NotFoundError("Match not found");
       }
+      // A client that names the job it is applying to must send that job's
+      // match; a stale match from another posting is refused instead of
+      // silently tracking the wrong role.
+      if (value.jobPostingId && value.jobPostingId !== match.jobId) {
+        throw new ValidationError("matchId belongs to a different job posting than jobPostingId", {
+          jobPostingId: value.jobPostingId,
+          matchJobPostingId: match.jobId,
+        });
+      }
       origin = "RECOMMENDATION";
       sourceMatchId = match.id;
       jobPostingId = match.jobId;

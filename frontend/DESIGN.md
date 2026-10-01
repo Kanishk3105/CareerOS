@@ -114,3 +114,37 @@ delays authentication or navigation (ARCH-002 §39).
   ARCH-007 §56/§94). On load the app silently restores the session through
   that cookie, so reloads and new tabs stay signed in.
 - Feature folders own their API calls, hooks, and components (§5–6).
+
+## 6. Product intelligence (profile → understanding → action)
+
+The interface is organised around what the user is doing — **Control**,
+**Me** (Profile, Memory), **Discover** (Recommended, Jobs), **Act**
+(Applications, Agents), **Understand** (Analytics) — and every surface
+follows the same honesty rules:
+
+- **The profile is the source of truth.** Resumes feed it only through a
+  review step: every extracted value shows the resume line it came from,
+  nothing is saved until the user keeps it, and lists only gain entries.
+- **No invented numbers.** Match scores are the deterministic matcher's;
+  readiness is a count of named checks (shown as lit segments, never a
+  percentage); recommendation reasons and gaps are derived from the same
+  comparison as the score.
+- **Easy Apply applies to the posting in the URL** (routes are keyed by id,
+  the request names the job, and the backend refuses mismatched matches).
+  Success is shown only after the application, status change and
+  submission snapshot are committed. Sensitive answers (legal,
+  compensation, demographic) are confirmed on every application and are
+  not remembered unless the user asks.
+- **Answer memory is scoped:** a saved answer is reused only for the same
+  question key (work authorisation for the EU is never used for the UK);
+  employer-specific questions are never reused.
+- **Agents act alone only when read-only.** Changes to the pipeline are
+  proposals with *why*, *what approving does* and *what's still needed*;
+  submission always stays with the user in Easy Apply.
+
+Motion additions follow §3: readiness segments light in sequence, the
+Easy Apply stepper glows on the current step, cards carry a pointer
+spotlight (fine pointers only), and the skills row drifts slowly —
+pausing on hover, focus, drag or the Pause control, and standing still
+under reduced motion. 3D adapts by device tier (high / standard / low →
+full / lighter / static), not only by screen size.

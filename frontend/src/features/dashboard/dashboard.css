@@ -122,3 +122,42 @@
 .dash__activity a:hover {
   color: var(--signal);
 }
+
+.dash__status {
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  color: var(--paper-2);
+  max-width: 70ch;
+}
+.dash__next {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--gutter);
+  align-items: start;
+}
+.dash__next > .next-list {
+  margin-top: -14px;
+}
+.dash__recs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.dash__recs > * {
+  display: flex;
+}
+.dash__recs .rec-card {
+  flex: 1;
+}
+.dash__note {
+  font-size: 14px;
+  color: var(--mute);
+}
+@media (max-width: 1100px) {
+  .dash__next,
+  .dash__recs {
+    grid-template-columns: 1fr;
+  }
+  .dash__next > .next-list {
+    margin-top: 0;
+  }
+}

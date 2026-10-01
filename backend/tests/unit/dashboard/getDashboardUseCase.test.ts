@@ -6,7 +6,7 @@ import { SqliteMemoryItemRepository } from "../../../src/repositories/sqlite/mem
 import { SqliteMatchResultRepository } from "../../../src/repositories/sqlite/matchResultRepository";
 import { SqliteJobApplicationRepository } from "../../../src/repositories/sqlite/jobApplicationRepository";
 import { GetDashboardUseCase } from "../../../src/application/dashboard/getDashboardUseCase";
-import { emptyPreferences, UserProfile } from "../../../src/domain/profile/types";
+import { emptyPreferences, emptyContact, emptyLinks, UserProfile } from "../../../src/domain/profile/types";
 import { MemoryItem } from "../../../src/domain/memory/types";
 import { StoredMatch } from "../../../src/domain/matching/types";
 import { makeApplication, makeDeadline, makeStatusChange } from "../applications/fixtures";
@@ -30,6 +30,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     certifications: [],
     careerGoals: [],
     preferences: emptyPreferences(),
+    contact: emptyContact(), links: emptyLinks(), projects: [], achievements: [], interests: [],
     status: "INCOMPLETE",
     version: 1,
     createdAt: "2026-01-01T00:00:00.000Z",

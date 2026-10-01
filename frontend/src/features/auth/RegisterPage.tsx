@@ -36,7 +36,7 @@ export function RegisterPage() {
     // into the app; the shell nudges the user to verify.
     try {
       await signIn(email.trim(), password);
-      navigate("/app/profile?welcome=1", { replace: true, viewTransition: true });
+      navigate("/app/welcome", { replace: true, viewTransition: true });
     } catch {
       navigate("/login?registered=1", { replace: true });
     }

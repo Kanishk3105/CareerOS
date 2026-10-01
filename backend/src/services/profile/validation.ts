@@ -6,6 +6,7 @@ import {
   EmploymentStatus,
   EmploymentType,
   GoalCategory,
+  ProjectRecord,
   GoalPriority,
   GoalStatus,
   Skill,
@@ -50,6 +51,19 @@ const GOAL_CATEGORIES: GoalCategory[] = [
 const GOAL_STATUSES: GoalStatus[] = ["PLANNED", "ACTIVE", "PAUSED", "COMPLETED", "ABANDONED"];
 const GOAL_PRIORITIES: GoalPriority[] = ["LOW", "MEDIUM", "HIGH"];
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Digits with the usual separators and an optional leading +; 7–15 digits (E.164 range).
+const PHONE_PATTERN = /^\+?[0-9 ()./-]{7,24}$/;
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 function isValidDate(value: string): boolean {
   return !Number.isNaN(Date.parse(value));
 }
@@ -70,6 +84,11 @@ export interface ProfileInput {
   experience?: Array<Partial<EmploymentRecord>>;
   certifications?: Array<Partial<CertificationRecord>>;
   careerGoals?: Array<Partial<CareerGoal>>;
+  contact?: { email?: string | null; phone?: string | null };
+  links?: { linkedin?: string | null; github?: string | null; portfolio?: string | null; website?: string | null };
+  projects?: Array<Partial<ProjectRecord>>;
+  achievements?: string[];
+  interests?: string[];
   preferences?: {
     targetRoles?: string[];
     targetIndustries?: string[];
@@ -116,6 +135,41 @@ export function validateProfileInput(input: ProfileInput, opts: { requireDisplay
     if (!EMPLOYMENT_TYPES.includes(type as EmploymentType)) {
       problems.push(`employmentTypes must only contain: ${EMPLOYMENT_TYPES.join(", ")}`);
       break;
+    }
+  }
+
+  if (input.contact?.email && !EMAIL_PATTERN.test(input.contact.email)) {
+    problems.push("contact.email is not a valid email address");
+  }
+  if (input.contact?.phone) {
+    const digits = input.contact.phone.replace(/\D/g, "").length;
+    if (!PHONE_PATTERN.test(input.contact.phone) || digits < 7 || digits > 15) {
+      problems.push("contact.phone is not a valid phone number");
+    }
+  }
+  for (const key of ["linkedin", "github", "portfolio", "website"] as const) {
+    const value = input.links?.[key];
+    if (value && (!isHttpUrl(value) || value.length > 300)) {
+      problems.push(`links.${key} must be an http(s) URL`);
+    }
+  }
+  input.projects?.forEach((project, index) => {
+    if (!project.name?.trim()) {
+      problems.push(`projects[${index}].name is required`);
+    }
+    if (project.url && !isHttpUrl(project.url)) {
+      problems.push(`projects[${index}].url must be an http(s) URL`);
+    }
+    for (const field of ["startDate", "endDate"] as const) {
+      const value = project[field];
+      if (value && !isValidDate(value)) {
+        problems.push(`projects[${index}].${field} is not a valid date`);
+      }
+    }
+  });
+  for (const [key, list] of [["achievements", input.achievements], ["interests", input.interests]] as const) {
+    if (list && (list.length > 50 || list.some((item) => typeof item !== "string" || !item.trim() || item.length > 300))) {
+      problems.push(`${key} must be up to 50 non-empty entries of at most 300 characters`);
     }
   }
 

@@ -12,7 +12,7 @@ const entry = (eventType: string, metadata: Record<string, unknown> = {}, outcom
 describe("describeActivity", () => {
   it("describes a status change and links to the application", () => {
     const d = describeActivity(entry("APPLICATION_STATUS_CHANGED", { applicationId: "app-1", fromStatus: "APPLIED", toStatus: "INTERVIEWING" }));
-    expect(d).toEqual({ kind: "application", text: "Moved an application from Applied to Interviewing", href: "/app/applications/app-1", alert: false });
+    expect(d).toEqual({ kind: "application", text: "Moved an application from Applied to Interview", href: "/app/applications/app-1", alert: false });
   });
 
   it("lists edited field names but nothing else", () => {

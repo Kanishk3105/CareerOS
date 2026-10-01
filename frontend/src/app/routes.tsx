@@ -2,22 +2,31 @@ import { lazy, Suspense } from "react";
 import { createBrowserRouter, isRouteErrorResponse, Link, Outlet, RouteObject, useRouteError } from "react-router";
 import { LoadingBlock, OrbitMark } from "../components/ui/primitives";
 import { AppShell } from "./layouts/AppShell";
-import { ScrollToTopOnNavigate, SmoothScrollProvider } from "../components/experience/SmoothScroll";
+import { ScrollToHash, ScrollToTopOnNavigate, SmoothScrollProvider } from "../components/experience/SmoothScroll";
 import { CursorLayer } from "../components/experience/CursorLayer";
 import { TransitionOrigin } from "../components/experience/TransitionOrigin";
+import { Spotlight } from "../components/experience/Spotlight";
 import { RequireAuth } from "../features/auth/RequireAuth";
 import { LoginPage } from "../features/auth/LoginPage";
 import { RegisterPage } from "../features/auth/RegisterPage";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "../features/auth/RecoveryPages";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
-import { ApplicationsPage } from "../features/applications/ApplicationsPage";
-import { ApplicationDetailPage } from "../features/applications/ApplicationDetailPage";
-import { MemoryPage } from "../features/career-memory/MemoryPage";
-import { ProfilePage } from "../features/profile/ProfilePage";
-import { JobsPage } from "../features/jobs/JobsPage";
-import { JobDetailPage } from "../features/jobs/JobDetailPage";
-import { AgentPage } from "../features/agent/AgentPage";
-import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
+
+// App pages load on demand; Control (the landing route after sign-in) stays in the main bundle.
+const ApplicationsPage = lazy(() => import("../features/applications/ApplicationsPage").then((m) => ({ default: m.ApplicationsPage })));
+const ApplicationDetailRoute = lazy(() => import("../features/applications/ApplicationDetailPage").then((m) => ({ default: m.ApplicationDetailRoute })));
+const MemoryPage = lazy(() => import("../features/career-memory/MemoryPage").then((m) => ({ default: m.MemoryPage })));
+const ProfilePage = lazy(() => import("../features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
+const JobsPage = lazy(() => import("../features/jobs/JobsPage").then((m) => ({ default: m.JobsPage })));
+const JobDetailRoute = lazy(() => import("../features/jobs/JobDetailPage").then((m) => ({ default: m.JobDetailRoute })));
+const AgentPage = lazy(() => import("../features/agent/AgentPage").then((m) => ({ default: m.AgentPage })));
+const AnalyticsPage = lazy(() => import("../features/analytics/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const RecommendationsPage = lazy(() => import("../features/recommendations/RecommendationsPage").then((m) => ({ default: m.RecommendationsPage })));
+const EasyApplyRoute = lazy(() => import("../features/apply/EasyApplyPage").then((m) => ({ default: m.EasyApplyRoute })));
+const ResumeReviewPage = lazy(() => import("../features/resumes/ResumeReviewPage").then((m) => ({ default: m.ResumeReviewPage })));
+const InterviewsPage = lazy(() => import("../features/interviews/InterviewsPage").then((m) => ({ default: m.InterviewsPage })));
+const InterviewPrepRoute = lazy(() => import("../features/interviews/InterviewPrepPage").then((m) => ({ default: m.InterviewPrepRoute })));
+const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage").then((m) => ({ default: m.OnboardingPage })));
 
 // The landing page carries the heaviest visual code; it loads on its own
 // so the app routes never wait for it (ARCH-002 §39).
@@ -54,8 +63,10 @@ function RootLayout() {
   return (
     <SmoothScrollProvider>
       <ScrollToTopOnNavigate />
+      <ScrollToHash />
       <TransitionOrigin />
       <CursorLayer />
+      <Spotlight />
       <Outlet />
     </SmoothScrollProvider>
   );
@@ -89,12 +100,19 @@ export const routes: RouteObject[] = [
         errorElement: <RouteError />,
         children: [
           { index: true, element: <DashboardPage /> },
+          { path: "welcome", element: <OnboardingPage /> },
+          { path: "recommendations", element: <RecommendationsPage /> },
           { path: "applications", element: <ApplicationsPage /> },
-          { path: "applications/:applicationId", element: <ApplicationDetailPage /> },
+          { path: "applications/:applicationId", element: <ApplicationDetailRoute /> },
           { path: "memory", element: <MemoryPage /> },
           { path: "profile", element: <ProfilePage /> },
+          { path: "profile/resume/:resumeId", element: <ResumeReviewPage /> },
           { path: "jobs", element: <JobsPage /> },
-          { path: "jobs/:jobId", element: <JobDetailPage /> },
+          { path: "jobs/:jobId", element: <JobDetailRoute /> },
+          { path: "jobs/:jobId/apply", element: <EasyApplyRoute /> },
+          { path: "interviews", element: <InterviewsPage /> },
+          { path: "interviews/new", element: <InterviewsPage /> },
+          { path: "interviews/:prepId", element: <InterviewPrepRoute /> },
           { path: "analytics", element: <AnalyticsPage /> },
           { path: "agent", element: <AgentPage /> },
         ],

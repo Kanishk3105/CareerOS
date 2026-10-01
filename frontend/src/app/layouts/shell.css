@@ -26,12 +26,8 @@
   text-decoration: none;
   min-height: 44px;
 }
-.shell__descriptor {
-  grid-column: 3 / span 2;
-  font-size: 11px;
-}
 .shell__nav {
-  grid-column: 5 / span 7;
+  grid-column: 3 / span 9;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,18 +35,44 @@
 }
 .shell__nav ul {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.shell__groups {
+  gap: 18px !important;
+}
+.shell__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+}
+/* Tiny group caption above each cluster of links; hairline ties the cluster together. */
+.shell__group-label {
+  padding: 0 10px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6f7280;
+  border-top: 1px solid var(--rule);
+  padding-top: 5px;
+  margin: 0 10px;
+  padding-left: 0;
+}
+.shell__group:has(.shell__link.active) .shell__group-label {
+  color: var(--signal);
+  border-top-color: rgba(200, 255, 46, 0.5);
+}
 .shell__link {
   position: relative;
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
-  padding: 10px 10px;
-  min-height: 44px;
+  padding: 6px 10px;
+  min-height: 40px;
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0.06em;
@@ -74,7 +96,7 @@
   position: absolute;
   left: 10px;
   right: 10px;
-  bottom: 6px;
+  bottom: 4px;
   height: 1px;
   background: var(--signal);
 }
@@ -132,17 +154,9 @@
   outline: none;
 }
 
-@media (max-width: 1500px) {
-  .shell__descriptor {
-    display: none;
-  }
-  .shell__nav {
-    grid-column: 3 / span 9;
-  }
-}
 
-/* Seven sections don't fit a single row below this width: switch to the menu. */
-@media (max-width: 1180px) {
+/* The grouped nav doesn't fit a single row below this width: switch to the menu. */
+@media (max-width: 1240px) {
   .shell__header {
     grid-template-columns: 1fr auto auto;
   }
@@ -181,8 +195,18 @@
   .shell__nav ul {
     flex-direction: column;
   }
+  .shell__groups {
+    gap: 14px !important;
+  }
+  .shell__group-label {
+    margin: 0;
+    padding: 8px 0 2px;
+    font-size: 11px;
+    border-top: 0;
+  }
   .shell__link {
     font-size: 15px;
+    min-height: 48px;
     padding: 12px 0;
     border-bottom: 1px solid var(--rule);
   }
@@ -194,5 +218,26 @@
   }
   .shell__main {
     padding-top: 28px;
+  }
+}
+
+/* Mid widths: the grouped nav plus Sign out must stay on one line. */
+.shell__signout {
+  white-space: nowrap;
+}
+@media (min-width: 1241px) and (max-width: 1440px) {
+  .shell__groups {
+    gap: 10px !important;
+  }
+  .shell__link {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+  .shell__link.active::after {
+    left: 7px;
+    right: 7px;
+  }
+  .shell__group-label {
+    margin: 0 7px;
   }
 }

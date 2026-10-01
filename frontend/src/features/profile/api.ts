@@ -22,7 +22,13 @@ export function useProfile() {
 
 function useInvalidate() {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: ["profile"] }), qc.invalidateQueries({ queryKey: ["dashboard"] })]);
+  // The profile is the source of truth: everything computed from it is refreshed with it.
+  return () =>
+    Promise.all(
+      [["profile"], ["dashboard"], ["readiness"], ["recommendations"], ["next-actions"], ["easy-apply"], ["agents"], ["matches"]].map((queryKey) =>
+        qc.invalidateQueries({ queryKey })
+      )
+    );
 }
 
 export function useSaveProfile(exists: boolean) {

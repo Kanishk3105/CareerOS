@@ -13,7 +13,9 @@ export function useMemory() {
 
 function useInvalidate() {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: ["memory"] }), qc.invalidateQueries({ queryKey: ["dashboard"] })]);
+  // Memories shared for matching change recommendations and readiness too.
+  return () =>
+    Promise.all([["memory"], ["dashboard"], ["recommendations"], ["readiness"], ["next-actions"], ["agents"]].map((queryKey) => qc.invalidateQueries({ queryKey })));
 }
 
 export function useCreateMemory() {

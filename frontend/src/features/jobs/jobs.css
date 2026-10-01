@@ -256,3 +256,43 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.detail__desc {
+  max-width: 68ch;
+  color: var(--paper-2);
+  margin-top: 6px;
+}
+.detail__cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.detail__questions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--paper-2);
+}
+.detail__questions li {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.jobs__top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.jobs__top .rec-card {
+  height: 100%;
+}
+@media (max-width: 1100px) {
+  .jobs__top {
+    grid-template-columns: 1fr;
+  }
+}

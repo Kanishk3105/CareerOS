@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { Button, OrbitMark } from "../../components/ui/primitives";
+import { Button, LoadingBlock, OrbitMark } from "../../components/ui/primitives";
 import { useToast } from "../../components/feedback/Toasts";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { authApi } from "../../features/auth/api";
@@ -8,15 +8,32 @@ import { useApiHealth } from "../../features/dashboard/api";
 import { userMessage } from "../../services/api/errors";
 import "./shell.css";
 
-/** Ordered like the journey: you → your memory → opportunities → your pipeline → insight → the agent. */
-const NAV = [
-  { to: "/app", label: "Control", end: true },
-  { to: "/app/profile", label: "Profile", end: false },
-  { to: "/app/memory", label: "Memory", end: false },
-  { to: "/app/jobs", label: "Jobs", end: false },
-  { to: "/app/applications", label: "Applications", end: false },
-  { to: "/app/analytics", label: "Analytics", end: false },
-  { to: "/app/agent", label: "Agent", end: false },
+/** Grouped by what you are doing: steering, who you are, finding roles, acting, understanding. */
+const NAV_GROUPS: Array<{ group: string; items: Array<{ to: string; label: string; end: boolean }> }> = [
+  { group: "Control", items: [{ to: "/app", label: "Control", end: true }] },
+  {
+    group: "Me",
+    items: [
+      { to: "/app/profile", label: "Profile", end: false },
+      { to: "/app/memory", label: "Memory", end: false },
+    ],
+  },
+  {
+    group: "Discover",
+    items: [
+      { to: "/app/recommendations", label: "Recommended", end: false },
+      { to: "/app/jobs", label: "Jobs", end: false },
+    ],
+  },
+  {
+    group: "Act",
+    items: [
+      { to: "/app/applications", label: "Applications", end: false },
+      { to: "/app/interviews", label: "Interviews", end: false },
+      { to: "/app/agent", label: "Agents", end: false },
+    ],
+  },
+  { group: "Understand", items: [{ to: "/app/analytics", label: "Analytics", end: false }] },
 ];
 
 function ApiStatus() {
@@ -74,10 +91,28 @@ export function AppShell() {
     setMenuOpen(false);
     if (lastPath.current === location.pathname) return;
     lastPath.current = location.pathname;
-    const heading = document.querySelector<HTMLElement>("main h1");
-    heading?.setAttribute("tabindex", "-1");
-    heading?.focus({ preventScroll: true });
-  }, [location.pathname]);
+    // A #section link focuses that section instead (ScrollToHash).
+    if (location.hash) return;
+    // Pages load on demand, so the heading may appear a moment after the route changes.
+    let tries = 0;
+    let timer = 0;
+    // During a view transition the outgoing page's heading can still be in the DOM; if the one we
+    // focused is then removed, focus would fall to <body>, so check again and retry.
+    const focusHeading = () => {
+      const heading = document.querySelector<HTMLElement>("main h1");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+        timer = window.setTimeout(() => {
+          if (!heading.isConnected && tries++ < 40) focusHeading();
+        }, 250);
+      } else if (tries++ < 40) {
+        timer = window.setTimeout(focusHeading, 50);
+      }
+    };
+    focusHeading();
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, location.hash]);
 
   return (
     <div className="shell">
@@ -89,11 +124,6 @@ export function AppShell() {
           <OrbitMark size={20} />
           <span className="label label--paper">CareerOS</span>
         </Link>
-        <p className="shell__descriptor label">
-          Career operating system
-          <br />
-          Profile / Memory / Pipeline
-        </p>
         <button
           type="button"
           className="shell__menu-btn"
@@ -104,15 +134,21 @@ export function AppShell() {
           <span className="label label--paper">{menuOpen ? "Close" : "Menu"}</span>
         </button>
         <nav id="primary-nav" className={`shell__nav ${menuOpen ? "is-open" : ""}`} aria-label="Primary">
-          <ul>
-            {NAV.map((item, i) => (
-              <li key={item.to}>
-                <NavLink to={item.to} end={item.end} viewTransition className="shell__link">
-                  <span className="num shell__link-index" aria-hidden="true">
-                    0{i + 1}
-                  </span>
-                  {item.label}
-                </NavLink>
+          <ul className="shell__groups">
+            {NAV_GROUPS.map(({ group, items }) => (
+              <li key={group} className="shell__group">
+                <span className="shell__group-label" aria-hidden="true">
+                  {group}
+                </span>
+                <ul aria-label={group}>
+                  {items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink to={item.to} end={item.end} viewTransition className="shell__link">
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>
@@ -124,7 +160,9 @@ export function AppShell() {
       </header>
       <VerifyBanner />
       <main id="main" className="shell__main">
-        <Outlet />
+        <Suspense fallback={<LoadingBlock label="Loading" />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

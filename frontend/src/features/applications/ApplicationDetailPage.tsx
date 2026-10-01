@@ -26,7 +26,69 @@ import {
   useUpdateDeadline,
 } from "./api";
 import { parseTags } from "./NewApplicationDialog";
+import { useSubmissions } from "../apply/api";
+import { countdown, useInterviewPreps } from "../interviews/api";
+
+/** Interview preparation for this application (SRS-006 §32): the plan if there is one, or a way to start it. */
+function InterviewPrepLink({ applicationId, status }: { applicationId: string; status: string }) {
+  const preps = useInterviewPreps();
+  const prep = preps.data?.find((p) => p.applicationId === applicationId && p.status === "ACTIVE");
+  if (!prep && !["SCREENING", "INTERVIEWING", "OFFER"].includes(status)) return null;
+  return (
+    <section aria-labelledby="prep-heading" className="stack" style={{ gap: 14 }}>
+      <SectionRule id="prep-heading" label="Interview preparation" />
+      {prep ? (
+        <p>
+          <Link to={`/app/interviews/${prep.id}`} viewTransition data-cursor-label="Practise">
+            {prep.readiness.met} of {prep.readiness.total} preparation checks done
+            {prep.interviewAt ? ` · interview ${countdown(prep.interviewAt)?.toLowerCase()}` : ""} — keep practising →
+          </Link>
+        </p>
+      ) : (
+        <p>
+          <Link to={`/app/interviews/new?applicationId=${applicationId}`} viewTransition data-cursor-label="Prepare">
+            Build a practice plan from this role and your profile →
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}
 import "./applications.css";
+
+/** What Easy Apply actually sent, from the stored submission snapshot. */
+function SubmissionRecord({ applicationId }: { applicationId: string }) {
+  const subs = useSubmissions(applicationId);
+  const latest = subs.data?.at(-1);
+  if (!latest) return null;
+  const s = latest.snapshot;
+  return (
+    <section aria-labelledby="sent-heading" className="stack" style={{ gap: 16 }}>
+      <SectionRule id="sent-heading" label="Sent with Easy Apply" meta={formatDate(latest.createdAt)} />
+      <dl className="sent">
+        <div>
+          <dt className="label">Applicant</dt>
+          <dd>{[s.applicant.name, s.applicant.email, s.applicant.phone, s.applicant.location].filter(Boolean).join(" · ")}</dd>
+        </div>
+        <div>
+          <dt className="label">Resume</dt>
+          <dd>
+            {s.resume.label} <span className="muted">({s.resume.fileName})</span>
+          </dd>
+        </div>
+        {s.answers.map((a) => (
+          <div key={a.key}>
+            <dt className="label">{a.label}</dt>
+            <dd>{a.answer}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="label">
+        Posting {s.job.id} · {s.job.title} at {s.job.company}
+      </p>
+    </section>
+  );
+}
 
 const MAIN_PATH: ApplicationStatus[] = ["PLANNED", "APPLIED", "SCREENING", "INTERVIEWING", "OFFER", "ACCEPTED"];
 const ENDINGS: ApplicationStatus[] = ["REJECTED", "WITHDRAWN", "ARCHIVED"];
@@ -460,8 +522,13 @@ function DeleteButton({ app }: { app: JobApplication }) {
   );
 }
 
-export function ApplicationDetailPage() {
+/** Keyed by id so forms and dialogs never carry one application's state into another (see JobDetailRoute). */
+export function ApplicationDetailRoute() {
   const { applicationId = "" } = useParams();
+  return <ApplicationDetailPage key={applicationId} applicationId={applicationId} />;
+}
+
+export function ApplicationDetailPage({ applicationId }: { applicationId: string }) {
   const query = useApplication(applicationId);
   const [editing, setEditing] = useState(false);
 
@@ -541,6 +608,8 @@ export function ApplicationDetailPage() {
             <SectionRule id="deadlines-heading" label="Deadlines & follow-ups" />
             <Deadlines detail={detail} readOnly={archived} />
           </section>
+          <InterviewPrepLink applicationId={app.id} status={app.status} />
+          {app.source === "CareerOS Easy Apply" && <SubmissionRecord applicationId={app.id} />}
           {(app.tags.length > 0 || app.notes || app.contacts.length > 0) && (
             <section aria-labelledby="notes-heading" className="stack" style={{ gap: 20 }}>
               <SectionRule id="notes-heading" label="Notes & contacts" />

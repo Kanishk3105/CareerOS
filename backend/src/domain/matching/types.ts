@@ -13,6 +13,8 @@ export interface CareerProfile {
   experienceYears: number;
   preferredLocations: string[];
   remoteOnly: boolean;
+  /** Target roles from the profile's preferences (the profile is the source of truth). */
+  targetRoles?: string[];
   version: number;
   updatedAt: string;
 }
@@ -26,6 +28,8 @@ export interface CareerMemory {
   version: number;
   updatedAt: string;
 }
+
+import type { JobQuestion } from "../apply/types";
 
 export type JobStatus = "ACTIVE" | "EXPIRED" | "CLOSED" | "SUSPENDED" | "DUPLICATE";
 
@@ -42,6 +46,11 @@ export interface JobPosting {
   source: string;
   version: number;
   updatedAt: string;
+  /** Plain-text description, when the source provides one. */
+  description?: string | null;
+  workArrangement?: "REMOTE" | "HYBRID" | "ONSITE" | null;
+  /** What an application to this posting asks (Easy Apply). */
+  questions?: JobQuestion[];
 }
 
 export type Recommendation = "STRONG_MATCH" | "MODERATE_MATCH" | "WEAK_MATCH";

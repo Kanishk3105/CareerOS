@@ -3,11 +3,13 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { EmptyState, ErrorState, Readout, SectionRule, Skeleton, Button } from "../../components/ui/primitives";
 import { Reveal, SplitHeadline } from "../../components/experience/motion";
 import { layoutUniverse, MATCH_COLOR, MatchLevel, UniverseStar } from "../../components/three/universeLayout";
-import { useIsSmallScreen, useLive3D } from "../../hooks/usePreferences";
+import { useLighter3D, useLive3D } from "../../hooks/usePreferences";
 import { userMessage } from "../../services/api/errors";
 import type { JobPosting, MatchSummary } from "../../types/api";
 import { humanize, pad2, relativeTime } from "../../utils/format";
 import { useJobs, useMatches } from "./api";
+import { useRecommendations } from "../insights/api";
+import { RecommendationCard } from "../insights/components";
 import "../applications/applications.css";
 import "../../components/three/orbit.css";
 import "./jobs.css";
@@ -27,8 +29,8 @@ export function latestMatchByJob(matches: MatchSummary[]): Map<string, MatchSumm
   return map;
 }
 
-export function MatchBadge({ match }: { match: MatchSummary | undefined }) {
-  if (!match) return <span className="label muted">Not matched</span>;
+export function MatchBadge({ match }: { match: Pick<MatchSummary, "score" | "recommendation"> | undefined }) {
+  if (!match) return <span className="label muted">Not scored</span>;
   return (
     <span className="match-badge" style={{ color: MATCH_COLOR[match.recommendation] }}>
       <span className="num">{match.score}</span> {MATCH_LABEL[match.recommendation]}
@@ -56,9 +58,11 @@ function UniverseSvg({ stars, onSelect }: { stars: UniverseStar[]; onSelect: (id
   );
 }
 
-function Universe({ jobs, matches }: { jobs: JobPosting[]; matches: Map<string, MatchSummary> }) {
+type Score = Pick<MatchSummary, "score" | "recommendation">;
+
+function Universe({ jobs, matches }: { jobs: JobPosting[]; matches: Map<string, Score> }) {
   const live = useLive3D();
-  const compact = useIsSmallScreen();
+  const compact = useLighter3D();
   const navigate = useNavigate();
   const [hovered, setHovered] = useState<UniverseStar | null>(null);
   const stars = useMemo(
@@ -86,7 +90,7 @@ function Universe({ jobs, matches }: { jobs: JobPosting[]; matches: Map<string, 
           </>
         ) : (
           <>
-            <span className="label orbit__hint--pointer">Each star is a live posting · coloured when you've matched it</span>
+            <span className="label orbit__hint--pointer">Each star is a live posting · coloured by how well it fits your profile</span>
             <span className="label orbit__hint--touch">Tap a star to open the role</span>
           </>
         )}
@@ -116,7 +120,14 @@ export function JobsPage() {
   const [search, setSearch] = useState(q);
   const jobs = useJobs({ search: q || undefined, page, pageSize: 24 });
   const matchesQuery = useMatches(50);
-  const matches = useMemo(() => latestMatchByJob(matchesQuery.data ?? []), [matchesQuery.data]);
+  const recs = useRecommendations();
+  // Live scores for every posting (recommendations), falling back to a stored match.
+  const matches = useMemo(() => {
+    const map = new Map<string, Score>(latestMatchByJob(matchesQuery.data ?? []));
+    for (const item of recs.data?.data?.sections.flatMap((x) => x.items) ?? []) map.set(item.job.id, item);
+    return map;
+  }, [matchesQuery.data, recs.data]);
+  const top = recs.data?.data?.top ?? [];
   const [preview, setPreview] = useState<JobPosting | null>(null);
 
   useEffect(() => {
@@ -149,8 +160,8 @@ export function JobsPage() {
         <SplitHeadline text="Roles, in view." accent={["view."]} className="display display-l" />
         <dl className="readouts jobs__readouts">
           <Readout label="Active postings" value={meta ? meta.total : "—"} />
-          <Readout label="Roles you've matched" value={matchesQuery.data ? matches.size : "—"} />
-          <Readout label="Strong matches" value={matchesQuery.data ? strong : "—"} tone={strong > 0 ? "signal" : undefined} />
+          <Readout label="Scored for you" value={recs.data ? matches.size : "—"} />
+          <Readout label="Strong fits" value={recs.data ? strong : "—"} tone={strong > 0 ? "signal" : undefined} />
         </dl>
       </header>
 
@@ -165,6 +176,16 @@ export function JobsPage() {
         />
       ) : (
         <>
+          {top.length > 0 && !q && (
+            <section aria-labelledby="top-jobs-heading" className="jobs__body">
+              <SectionRule id="top-jobs-heading" label="Recommended for you" meta={<Link to="/app/recommendations">All recommendations →</Link>} />
+              <div className="jobs__top">
+                {top.map((item, i) => (
+                  <RecommendationCard key={item.job.id} item={item} index={i + 1} />
+                ))}
+              </div>
+            </section>
+          )}
           {items.length > 0 && (
             <Reveal>
               <Universe jobs={items} matches={matches} />

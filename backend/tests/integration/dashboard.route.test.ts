@@ -31,7 +31,7 @@ describe("Career Dashboard HTTP API", () => {
     expect(res.body.data.profile.status).toBe("EMPTY");
     expect(res.body.data.actions[0]).toMatchObject({ category: "PROFILE", priority: "HIGH" });
     expect(res.body.data.applications.status).toBe("EMPTY");
-    expect(res.body.data.interviews.status).toBe("NOT_AVAILABLE");
+    expect(res.body.data.interviews).toMatchObject({ status: "EMPTY", source: "Interview Preparation", data: [] });
   });
 
   it("aggregates profile, career goals, and recommendations from the real modules over real HTTP", async () => {

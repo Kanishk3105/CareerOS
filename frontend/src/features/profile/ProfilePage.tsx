@@ -1,23 +1,17 @@
 import { FormEvent, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { Button, ErrorState, Field, LoadingBlock, Notice, SectionRule } from "../../components/ui/primitives";
+import { Marquee } from "../../components/ui/Marquee";
 import { useToast } from "../../components/feedback/Toasts";
 import { userMessage } from "../../services/api/errors";
 import type { UserProfile } from "../../types/api";
 import { useProfile, useSaveProfile } from "./api";
 import { SplitHeadline } from "../../components/experience/motion";
+import { ResumePanel } from "../resumes/ResumePanel";
+import { useReadiness } from "../insights/api";
+import { ReadinessMeter } from "../insights/components";
+import { AchievementList, CertificationList, EducationList, ExperienceList, ProjectList } from "./ProfileLists";
 import "./profile.css";
-
-const SECTION_LABEL: Record<string, string> = {
-  displayName: "Name",
-  professionalSummary: "Professional summary",
-  currentRole: "Current role",
-  skills: "Skills",
-  educationOrExperience: "Experience or education",
-  careerGoals: "Career goals",
-  targetRoles: "Target roles",
-  location: "Country",
-};
 
 const list = (raw: string) =>
   raw
@@ -31,25 +25,41 @@ function toForm(p: UserProfile | null) {
     currentRole: p?.currentRole ?? "",
     professionalSummary: p?.professionalSummary ?? "",
     yearsOfExperience: p?.yearsOfExperience?.toString() ?? "",
+    email: p?.contact.email ?? "",
+    phone: p?.contact.phone ?? "",
     city: p?.location.city ?? "",
     country: p?.location.country ?? "",
+    linkedin: p?.links.linkedin ?? "",
+    github: p?.links.github ?? "",
+    portfolio: p?.links.portfolio ?? "",
+    website: p?.links.website ?? "",
     skills: p?.skills.map((s) => s.name).join(", ") ?? "",
     targetRoles: p?.preferences.targetRoles.join(", ") ?? "",
+    preferredLocations: p?.preferences.preferredLocations.join(", ") ?? "",
     workArrangement: p?.preferences.workArrangement ?? "",
-    newOrg: "",
-    newRole: "",
+    salaryPreference: p?.preferences.salaryPreference ?? "",
+    relocation: p?.preferences.relocationPreference ?? false,
+    interests: p?.interests.join(", ") ?? "",
     newGoal: "",
-    newSchool: "",
-    newDegree: "",
-    newField: "",
-    newFrom: "",
-    newTo: "",
   };
+}
+
+type Form = ReturnType<typeof toForm>;
+
+const URL_FIELDS = ["linkedin", "github", "portfolio", "website"] as const;
+
+function validate(form: Form): string | null {
+  for (const key of URL_FIELDS) {
+    const v = form[key].trim();
+    if (v && !/^https?:\/\/\S+\.\S+/i.test(v)) return `${key === "linkedin" ? "LinkedIn" : key[0]!.toUpperCase() + key.slice(1)} must be a full link starting with https://`;
+  }
+  if (form.yearsOfExperience.trim() && !/^\d{1,2}(\.\d)?$/.test(form.yearsOfExperience.trim())) return "Years of experience must be a number.";
+  return null;
 }
 
 export function ProfilePage() {
   const profile = useProfile();
-  const [params] = useSearchParams();
+  const readiness = useReadiness();
   const existing = profile.data?.data ?? null;
   const save = useSaveProfile(existing !== null);
   const { notify } = useToast();
@@ -63,26 +73,13 @@ export function ProfilePage() {
   if (profile.isPending) return <LoadingBlock label="Loading profile" />;
   if (profile.isError) return <ErrorState message={userMessage(profile.error)} onRetry={() => profile.refetch()} />;
 
-  const completeness = profile.data?.meta.completeness;
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const experience = (existing?.experience ?? []) as Array<{ id: string; organization: string; role: string; current?: boolean }>;
+  const set = (key: keyof Form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const goals = (existing?.careerGoals ?? []) as Array<{ id: string; description: string; status: string }>;
-  const education = (existing?.education ?? []) as Array<{
-    id: string;
-    institution: string;
-    degree: string | null;
-    fieldOfStudy: string | null;
-    startDate: string | null;
-    completionDate: string | null;
-  }>;
-  const year = (iso: string | null) => (iso ? iso.slice(0, 4) : null);
 
-  /** Removing an entry saves immediately: lists are replaced as a whole on the server. */
-  async function removeEntry(field: "education" | "experience" | "careerGoals", id: string, label: string) {
-    const current = field === "education" ? education : field === "experience" ? experience : goals;
+  async function removeGoal(id: string) {
     try {
-      await save.mutateAsync({ [field]: current.filter((x) => x.id !== id) });
-      notify(`Removed ${label}.`);
+      await save.mutateAsync({ careerGoals: goals.filter((g) => g.id !== id) });
+      notify("Removed goal.");
     } catch (err) {
       notify(userMessage(err), "error");
     }
@@ -91,218 +88,225 @@ export function ProfilePage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    const problem = validate(form);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     const years = form.yearsOfExperience.trim() === "" ? null : Number(form.yearsOfExperience);
+    const current = new Map(existing?.skills.map((s) => [s.name.toLowerCase(), s]) ?? []);
     const body: Record<string, unknown> = {
       displayName: form.displayName.trim(),
       currentRole: form.currentRole.trim() || null,
       professionalSummary: form.professionalSummary.trim() || null,
       yearsOfExperience: years,
       location: { city: form.city.trim() || null, country: form.country.trim() || null },
-      skills: list(form.skills).map((name) => ({ name })),
-      preferences: { targetRoles: list(form.targetRoles), workArrangement: form.workArrangement || null },
+      contact: { email: form.email.trim() || null, phone: form.phone.trim() || null },
+      links: Object.fromEntries(URL_FIELDS.map((k) => [k, form[k].trim() || null])),
+      // Keep what the profile already knows about each skill (category, proficiency).
+      skills: list(form.skills).map((name) => current.get(name.toLowerCase()) ?? { name }),
+      interests: list(form.interests),
+      preferences: {
+        targetRoles: list(form.targetRoles),
+        preferredLocations: list(form.preferredLocations),
+        workArrangement: form.workArrangement || null,
+        salaryPreference: form.salaryPreference.trim() || null,
+        relocationPreference: form.relocation,
+      },
     };
-    if (form.newOrg.trim() && form.newRole.trim()) {
-      body.experience = [...experience, { organization: form.newOrg.trim(), role: form.newRole.trim(), current: true }];
-    }
-    if (form.newSchool.trim()) {
-      const from = form.newFrom.trim();
-      const to = form.newTo.trim();
-      body.education = [
-        ...education,
-        {
-          institution: form.newSchool.trim(),
-          degree: form.newDegree.trim() || null,
-          fieldOfStudy: form.newField.trim() || null,
-          startDate: /^d{4}$/.test(from) ? `${from}-09-01` : null,
-          completionDate: /^d{4}$/.test(to) ? `${to}-06-30` : null,
-        },
-      ];
-    }
-    if (form.newGoal.trim()) {
-      body.careerGoals = [...goals, { description: form.newGoal.trim(), status: "ACTIVE" }];
-    }
+    if (form.newGoal.trim()) body.careerGoals = [...goals, { description: form.newGoal.trim(), status: "ACTIVE" }];
     try {
       await save.mutateAsync(body);
-      notify(existing ? "Profile saved." : "Profile created.");
-      setForm((f) => ({ ...f, newOrg: "", newRole: "", newGoal: "", newSchool: "", newDegree: "", newField: "", newFrom: "", newTo: "" }));
+      notify(existing ? "Profile saved. Recommendations updated." : "Profile created.");
+      setForm((f) => ({ ...f, newGoal: "" }));
     } catch (err) {
       setError(userMessage(err));
     }
   }
 
+  const skills = existing?.skills ?? [];
+  const links = existing ? URL_FIELDS.filter((k) => existing.links[k]).map((k) => [k, existing.links[k]!] as const) : [];
+
   return (
     <div className="profile">
       <header className="profile__head">
-        <p className="label">Master profile</p>
+        <p className="label">Profile · the source of truth for everything CareerOS does</p>
         <SplitHeadline text={existing ? existing.displayName : "Tell CareerOS who you are."} className="display display-l" />
-        {params.get("welcome") && !existing && (
-          <Notice tone="ok">Welcome to CareerOS. Start with the basics — everything else builds on your profile.</Notice>
+        {existing && (
+          <p className="profile__headline">
+            {[existing.currentRole, [existing.location.city, existing.location.country].filter(Boolean).join(", "), existing.yearsOfExperience != null ? `${existing.yearsOfExperience} years` : null]
+              .filter(Boolean)
+              .join(" · ") || <span className="muted">Add your role and location below.</span>}
+          </p>
+        )}
+        {links.length > 0 && (
+          <ul className="profile__links">
+            {links.map(([k, url]) => (
+              <li key={k}>
+                <a href={url} target="_blank" rel="noreferrer noopener" className="label label--paper">
+                  {k} ↗
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {skills.length > 0 && <Marquee label={`Your skills (${skills.length})`} items={skills} getKey={(s) => s.name} render={(s) => <span className="skill-chip">{s.name}</span>} />}
+        {!existing && (
+          <Notice tone="ok">
+            Fastest start: upload your resume below — CareerOS reads it, you review, and your profile fills itself. Or type the basics yourself.
+          </Notice>
         )}
       </header>
 
       <div className="profile__cols">
-        <form className="profile__form" onSubmit={onSubmit} noValidate>
-          <section aria-labelledby="basics-heading" className="stack" style={{ gap: 18 }}>
-            <SectionRule id="basics-heading" label="Basics" />
-            <div className="app-form__grid">
-              <Field label="Display name" required>
-                <input className="input" value={form.displayName} maxLength={100} onChange={set("displayName")} />
-              </Field>
-              <Field label="Current role">
-                <input className="input" value={form.currentRole} onChange={set("currentRole")} />
-              </Field>
-              <Field label="Years of experience">
-                <input className="input" type="number" min={0} max={80} inputMode="numeric" value={form.yearsOfExperience} onChange={set("yearsOfExperience")} />
-              </Field>
-              <Field label="Work arrangement">
-                <select className="input" value={form.workArrangement} onChange={set("workArrangement")}>
-                  <option value="">No preference</option>
-                  <option value="REMOTE">Remote</option>
-                  <option value="HYBRID">Hybrid</option>
-                  <option value="ONSITE">On-site</option>
-                </select>
-              </Field>
-              <Field label="City">
-                <input className="input" value={form.city} onChange={set("city")} />
-              </Field>
-              <Field label="Country">
-                <input className="input" value={form.country} onChange={set("country")} />
-              </Field>
-              <Field label="Professional summary" className="app-form__wide">
-                <textarea className="input" maxLength={2000} value={form.professionalSummary} onChange={set("professionalSummary")} />
-              </Field>
-            </div>
+        <div className="profile__main">
+          <section id="resume" aria-labelledby="resume-heading" className="stack profile__section" style={{ gap: 16 }}>
+            <SectionRule id="resume-heading" label="Resume" />
+            <ResumePanel />
           </section>
 
-          <section aria-labelledby="direction-heading" className="stack" style={{ gap: 18 }}>
-            <SectionRule id="direction-heading" label="Skills & direction" />
-            <Field label="Skills" hint="Comma separated. Used by job matching.">
-              <input className="input" value={form.skills} onChange={set("skills")} />
-            </Field>
-            <Field label="Target roles" hint="Comma separated, e.g. Backend Engineer, Platform Engineer">
-              <input className="input" value={form.targetRoles} onChange={set("targetRoles")} />
-            </Field>
-            {goals.length > 0 && (
-              <ul className="profile__exp" aria-label="Career goals">
-                {goals.map((g) => (
-                  <li key={g.id} className="profile__entry">
-                    <span>
-                      {g.description} <span className="label">{g.status.toLowerCase()}</span>
-                    </span>
-                    <Button type="button" variant="quiet" size="s" onClick={() => void removeEntry("careerGoals", g.id, "goal")} aria-label={`Remove goal: ${g.description}`}>
-                      Remove
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Field label={goals.length ? "Add a career goal" : "Career goal"} hint="Where you want your career to go next.">
-              <input className="input" value={form.newGoal} maxLength={500} onChange={set("newGoal")} />
-            </Field>
-          </section>
-
-          <section aria-labelledby="education-heading" className="stack" style={{ gap: 18 }}>
-            <SectionRule id="education-heading" label="Education" meta={String(education.length).padStart(2, "0")} />
-            {education.length > 0 && (
-              <ul className="profile__exp">
-                {education.map((x) => (
-                  <li key={x.id} className="profile__entry">
-                    <span>
-                      <strong>{[x.degree, x.fieldOfStudy].filter(Boolean).join(", ") || "Studies"}</strong> <span className="muted">· {x.institution}</span>
-                      {(x.startDate || x.completionDate) && (
-                        <span className="label">
-                          {" "}
-                          {year(x.startDate) ?? "…"} — {year(x.completionDate) ?? "now"}
-                        </span>
-                      )}
-                    </span>
-                    <Button type="button" variant="quiet" size="s" onClick={() => void removeEntry("education", x.id, "education entry")} aria-label={`Remove education at ${x.institution}`}>
-                      Remove
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="app-form__grid">
-              <Field label="Add institution">
-                <input className="input" value={form.newSchool} onChange={set("newSchool")} />
-              </Field>
-              <Field label="Degree">
-                <input className="input" value={form.newDegree} placeholder="e.g. BSc" onChange={set("newDegree")} />
-              </Field>
-              <Field label="Field of study">
-                <input className="input" value={form.newField} onChange={set("newField")} />
-              </Field>
+          <form className="profile__form" onSubmit={onSubmit} noValidate>
+            <section id="identity" aria-labelledby="identity-heading" className="stack profile__section" style={{ gap: 18 }}>
+              <SectionRule id="identity-heading" label="Identity" />
               <div className="app-form__grid">
-                <Field label="From (year)">
-                  <input className="input" inputMode="numeric" maxLength={4} value={form.newFrom} onChange={set("newFrom")} />
+                <Field label="Name" required>
+                  <input className="input" autoComplete="name" value={form.displayName} maxLength={100} onChange={set("displayName")} />
                 </Field>
-                <Field label="To (year)">
-                  <input className="input" inputMode="numeric" maxLength={4} value={form.newTo} onChange={set("newTo")} />
+                <Field label="Current role or headline">
+                  <input className="input" autoComplete="organization-title" value={form.currentRole} onChange={set("currentRole")} />
+                </Field>
+                <Field label="Years of experience" hint="Matching compares it with each posting's minimum.">
+                  <input className="input" inputMode="decimal" value={form.yearsOfExperience} onChange={set("yearsOfExperience")} />
+                </Field>
+                <div />
+                <Field label="Professional summary" className="app-form__wide">
+                  <textarea className="input" maxLength={2000} value={form.professionalSummary} onChange={set("professionalSummary")} />
                 </Field>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section aria-labelledby="experience-heading" className="stack" style={{ gap: 18 }}>
-            <SectionRule id="experience-heading" label="Experience" meta={String(experience.length).padStart(2, "0")} />
-            {experience.length > 0 && (
-              <ul className="profile__exp">
-                {experience.map((x) => (
-                  <li key={x.id} className="profile__entry">
-                    <span>
-                      <strong>{x.role}</strong> <span className="muted">· {x.organization}</span>
-                      {x.current && <span className="label signal"> Current</span>}
-                    </span>
-                    <Button type="button" variant="quiet" size="s" onClick={() => void removeEntry("experience", x.id, "role")} aria-label={`Remove ${x.role} at ${x.organization}`}>
-                      Remove
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="app-form__grid">
-              <Field label="Add organisation">
-                <input className="input" value={form.newOrg} onChange={set("newOrg")} />
-              </Field>
-              <Field label="Role there">
-                <input className="input" value={form.newRole} onChange={set("newRole")} />
-              </Field>
-            </div>
-          </section>
-
-          {error && <Notice tone="error">{error}</Notice>}
-          <div>
-            <Button type="submit" variant="signal" size="l" loading={save.isPending} disabled={!form.displayName.trim()}>
-              {existing ? "Save profile" : "Create profile"}
-            </Button>
-          </div>
-        </form>
-
-        <aside className="profile__aside" aria-labelledby="complete-heading">
-          <SectionRule id="complete-heading" label="Completeness" as="h2" />
-          {completeness ? (
-            <>
-              <p className="num profile__pct">{completeness.percentage}%</p>
-              <div className="meter-bar" role="progressbar" aria-valuenow={completeness.percentage} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completeness">
-                <span style={{ width: `${completeness.percentage}%` }} />
+            <section id="contact" aria-labelledby="contact-heading" className="stack profile__section" style={{ gap: 18 }}>
+              <SectionRule id="contact-heading" label="Contact & location" />
+              <div className="app-form__grid">
+                <Field label="Email for applications" hint="Leave empty to use your account email.">
+                  <input className="input" type="email" autoComplete="email" value={form.email} onChange={set("email")} />
+                </Field>
+                <Field label="Phone">
+                  <input className="input" type="tel" autoComplete="tel" value={form.phone} onChange={set("phone")} />
+                </Field>
+                <Field label="City">
+                  <input className="input" autoComplete="address-level2" value={form.city} onChange={set("city")} />
+                </Field>
+                <Field label="Country">
+                  <input className="input" autoComplete="country-name" value={form.country} onChange={set("country")} />
+                </Field>
               </div>
-              {completeness.missingSections.length > 0 ? (
-                <>
-                  <p className="label">Still missing</p>
-                  <ul className="profile__missing">
-                    {completeness.missingSections.map((s) => (
-                      <li key={s}>{SECTION_LABEL[s] ?? s}</li>
-                    ))}
-                  </ul>
-                  <p className="muted profile__note">Everything listed can be filled in on this page.</p>
-                </>
-              ) : (
-                <p className="signal">Complete. Matching has everything it needs.</p>
+            </section>
+
+            <section id="links" aria-labelledby="links-heading" className="stack profile__section" style={{ gap: 18 }}>
+              <SectionRule id="links-heading" label="Links" />
+              <div className="app-form__grid">
+                <Field label="LinkedIn">
+                  <input className="input" type="url" placeholder="https://linkedin.com/in/…" value={form.linkedin} onChange={set("linkedin")} />
+                </Field>
+                <Field label="GitHub">
+                  <input className="input" type="url" placeholder="https://github.com/…" value={form.github} onChange={set("github")} />
+                </Field>
+                <Field label="Portfolio">
+                  <input className="input" type="url" placeholder="https://" value={form.portfolio} onChange={set("portfolio")} />
+                </Field>
+                <Field label="Website">
+                  <input className="input" type="url" placeholder="https://" value={form.website} onChange={set("website")} />
+                </Field>
+              </div>
+            </section>
+
+            <section id="skills" aria-labelledby="skills-heading" className="stack profile__section" style={{ gap: 18 }}>
+              <SectionRule id="skills-heading" label="Skills & technologies" meta={skills.length ? String(skills.length) : undefined} />
+              <Field label="Skills" hint="Comma separated. Skills carry most of every match score — common spellings (Postgres, K8s) are recognised.">
+                <textarea className="input input--short" value={form.skills} onChange={set("skills")} />
+              </Field>
+              <Field label="Interests" hint="What you want to grow into — e.g. LLM evaluation, distributed systems. Used for skill-building suggestions.">
+                <input className="input" value={form.interests} onChange={set("interests")} />
+              </Field>
+            </section>
+
+            <section id="direction" aria-labelledby="direction-heading" className="stack profile__section" style={{ gap: 18 }}>
+              <SectionRule id="direction-heading" label="Direction & preferences" />
+              <div className="app-form__grid">
+                <Field label="Target roles" hint="Comma separated, e.g. Platform Engineer, SRE" className="app-form__wide">
+                  <input className="input" value={form.targetRoles} onChange={set("targetRoles")} />
+                </Field>
+                <Field label="Preferred locations" hint="Comma separated cities">
+                  <input className="input" value={form.preferredLocations} onChange={set("preferredLocations")} />
+                </Field>
+                <Field label="Work mode">
+                  <select className="input" value={form.workArrangement} onChange={set("workArrangement")}>
+                    <option value="">No preference</option>
+                    <option value="REMOTE">Remote only</option>
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="ONSITE">On-site</option>
+                  </select>
+                </Field>
+                <Field label="Salary expectations" hint="Private. Never sent unless you confirm it in an application.">
+                  <input className="input" placeholder="e.g. €85,000 per year" value={form.salaryPreference} onChange={set("salaryPreference")} />
+                </Field>
+                <div className="field">
+                  <span className="field__label label">Relocation</span>
+                  <label className="check">
+                    <input type="checkbox" checked={form.relocation} onChange={(e) => setForm((f) => ({ ...f, relocation: e.target.checked }))} /> Open to relocating
+                  </label>
+                </div>
+              </div>
+              {goals.length > 0 && (
+                <ul className="profile__exp" aria-label="Career goals">
+                  {goals.map((g) => (
+                    <li key={g.id} className="profile__entry">
+                      <span>
+                        {g.description} <span className="label">{g.status.toLowerCase()}</span>
+                      </span>
+                      <Button type="button" variant="quiet" size="s" onClick={() => void removeGoal(g.id)} aria-label={`Remove goal: ${g.description}`}>
+                        Remove
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
               )}
+              <Field label={goals.length ? "Add a career goal" : "Career goal"} hint="Where you want your career to go next.">
+                <input className="input" value={form.newGoal} maxLength={500} onChange={set("newGoal")} />
+              </Field>
+            </section>
+
+            {error && <Notice tone="error">{error}</Notice>}
+            <div className="profile__save">
+              <Button type="submit" variant="signal" size="l" loading={save.isPending} disabled={!form.displayName.trim()}>
+                {existing ? "Save profile" : "Create profile"}
+              </Button>
+              <span className="muted">Saving updates your matches and recommendations straight away.</span>
+            </div>
+          </form>
+
+          <ExperienceList profile={existing} />
+          <EducationList profile={existing} />
+          <ProjectList profile={existing} />
+          <CertificationList profile={existing} />
+          <AchievementList profile={existing} />
+        </div>
+
+        <aside className="profile__aside" aria-label="Readiness">
+          <SectionRule label="Readiness" as="h2" />
+          {readiness.data ? (
+            <>
+              <ReadinessMeter readiness={readiness.data.profile} label="Career understanding" />
+              <ReadinessMeter readiness={readiness.data.application} label="Ready to apply" />
+              <p className="muted profile__note">
+                Each bar is one check on your real data — no estimates. <Link to="/app/recommendations">See what they unlock →</Link>
+              </p>
             </>
+          ) : readiness.isError ? (
+            <ErrorState message={userMessage(readiness.error)} onRetry={() => readiness.refetch()} />
           ) : (
-            <p className="muted">Create your profile to see how complete it is.</p>
+            <LoadingBlock label="Checking readiness" />
           )}
         </aside>
       </div>

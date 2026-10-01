@@ -4,6 +4,8 @@ import {
   ProfileLocation,
   ProfileStatus,
   UserProfile,
+  emptyContact,
+  emptyLinks,
 } from "../../domain/profile/types";
 import { UserProfileRepository } from "../profile/types";
 
@@ -25,6 +27,11 @@ interface Row {
   certifications: string;
   career_goals: string;
   preferences: string;
+  contact: string;
+  links: string;
+  projects: string;
+  achievements: string;
+  interests: string;
   status: string;
   version: number;
   created_at: string;
@@ -50,6 +57,11 @@ function toDomain(row: Row): UserProfile {
     certifications: JSON.parse(row.certifications),
     careerGoals: JSON.parse(row.career_goals),
     preferences: JSON.parse(row.preferences) as CareerPreferences,
+    contact: { ...emptyContact(), ...JSON.parse(row.contact) },
+    links: { ...emptyLinks(), ...JSON.parse(row.links) },
+    projects: JSON.parse(row.projects),
+    achievements: JSON.parse(row.achievements),
+    interests: JSON.parse(row.interests),
     status: row.status as ProfileStatus,
     version: row.version,
     createdAt: row.created_at,
@@ -76,6 +88,11 @@ function toRow(profile: UserProfile) {
     certifications: JSON.stringify(profile.certifications),
     careerGoals: JSON.stringify(profile.careerGoals),
     preferences: JSON.stringify(profile.preferences),
+    contact: JSON.stringify(profile.contact),
+    links: JSON.stringify(profile.links),
+    projects: JSON.stringify(profile.projects),
+    achievements: JSON.stringify(profile.achievements),
+    interests: JSON.stringify(profile.interests),
     status: profile.status,
     version: profile.version,
     createdAt: profile.createdAt,
@@ -96,8 +113,8 @@ export class SqliteUserProfileRepository implements UserProfileRepository {
   async insert(profile: UserProfile): Promise<void> {
     this.db
       .prepare(
-        `INSERT INTO user_profiles (id, user_id, display_name, professional_summary, current_role, employment_status, industry, seniority, years_of_experience, location, timezone, skills, education, experience, certifications, career_goals, preferences, status, version, created_at, updated_at)
-         VALUES (@id, @userId, @displayName, @professionalSummary, @currentRole, @employmentStatus, @industry, @seniority, @yearsOfExperience, @location, @timezone, @skills, @education, @experience, @certifications, @careerGoals, @preferences, @status, @version, @createdAt, @updatedAt)`
+        `INSERT INTO user_profiles (id, user_id, display_name, professional_summary, current_role, employment_status, industry, seniority, years_of_experience, location, timezone, skills, education, experience, certifications, career_goals, preferences, contact, links, projects, achievements, interests, status, version, created_at, updated_at)
+         VALUES (@id, @userId, @displayName, @professionalSummary, @currentRole, @employmentStatus, @industry, @seniority, @yearsOfExperience, @location, @timezone, @skills, @education, @experience, @certifications, @careerGoals, @preferences, @contact, @links, @projects, @achievements, @interests, @status, @version, @createdAt, @updatedAt)`
       )
       .run(toRow(profile));
   }
@@ -121,6 +138,11 @@ export class SqliteUserProfileRepository implements UserProfileRepository {
            certifications = @certifications,
            career_goals = @careerGoals,
            preferences = @preferences,
+           contact = @contact,
+           links = @links,
+           projects = @projects,
+           achievements = @achievements,
+           interests = @interests,
            status = @status,
            version = @version,
            updated_at = @updatedAt

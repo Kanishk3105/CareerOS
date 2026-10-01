@@ -1,3 +1,4 @@
+import { ApplicationSubmission } from "../../domain/apply/types";
 import Database from "better-sqlite3";
 import {
   ApplicationActivity,
@@ -218,6 +219,32 @@ const SORT_EXPRESSIONS: Record<ApplicationSortField, string> = {
   nextDeadline: NEXT_DEADLINE_EXPR,
 };
 
+interface SubmissionRow {
+  id: string;
+  user_id: string;
+  application_id: string;
+  job_posting_id: string;
+  resume_id: string;
+  channel: string;
+  snapshot: string;
+  idempotency_key: string;
+  created_at: string;
+}
+
+function toSubmission(row: SubmissionRow): ApplicationSubmission {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    applicationId: row.application_id,
+    jobPostingId: row.job_posting_id,
+    resumeId: row.resume_id,
+    channel: row.channel as ApplicationSubmission["channel"],
+    snapshot: JSON.parse(row.snapshot),
+    idempotencyKey: row.idempotency_key,
+    createdAt: row.created_at,
+  };
+}
+
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
@@ -235,6 +262,45 @@ export class SqliteJobApplicationRepository implements JobApplicationRepository 
         .run(applicationParams(application));
       this.insertStatusChange(initialStatus);
     })();
+  }
+
+  async submit(params: { application: JobApplication; expectedVersion: number | null; statusChange: StatusChange; submission: ApplicationSubmission }): Promise<boolean> {
+    const { application, expectedVersion, statusChange, submission } = params;
+    return this.db.transaction(() => {
+      if (expectedVersion === null) {
+        // Another request may have created an application for this posting since the caller checked.
+        const taken = this.db
+          .prepare("SELECT 1 FROM job_applications WHERE user_id = ? AND job_posting_id = ? AND deleted_at IS NULL AND status <> 'ARCHIVED'")
+          .get(application.userId, application.jobPostingId);
+        if (taken) return false;
+        this.db
+          .prepare(
+            `INSERT INTO job_applications (id, user_id, company_name, company_website, industry, job_title, job_description, job_location, employment_type, work_arrangement, salary_min, salary_max, salary_currency, job_url, job_posting_id, source_match_id, origin, source, status, archived_from_status, priority, tags, notes, contacts, documents, applied_at, last_activity_at, version, created_at, updated_at, deleted_at)
+             VALUES (@id, @userId, @companyName, @companyWebsite, @industry, @jobTitle, @jobDescription, @jobLocation, @employmentType, @workArrangement, @salaryMin, @salaryMax, @salaryCurrency, @jobUrl, @jobPostingId, @sourceMatchId, @origin, @source, @status, @archivedFromStatus, @priority, @tags, @notes, @contacts, @documents, @appliedAt, @lastActivityAt, @version, @createdAt, @updatedAt, @deletedAt)`
+          )
+          .run(applicationParams(application));
+      } else if (!this.updateGuarded(application, expectedVersion)) {
+        return false;
+      }
+      this.insertStatusChange(statusChange);
+      this.db
+        .prepare(
+          `INSERT INTO application_submissions (id, user_id, application_id, job_posting_id, resume_id, channel, snapshot, idempotency_key, created_at)
+           VALUES (@id, @userId, @applicationId, @jobPostingId, @resumeId, @channel, @snapshot, @idempotencyKey, @createdAt)`
+        )
+        .run({ ...submission, snapshot: JSON.stringify(submission.snapshot) });
+      return true;
+    })();
+  }
+
+  async findSubmissionByIdempotencyKey(userId: string, idempotencyKey: string): Promise<ApplicationSubmission | null> {
+    const row = this.db.prepare("SELECT * FROM application_submissions WHERE user_id = ? AND idempotency_key = ?").get(userId, idempotencyKey) as SubmissionRow | undefined;
+    return row ? toSubmission(row) : null;
+  }
+
+  async listSubmissions(applicationId: string): Promise<ApplicationSubmission[]> {
+    const rows = this.db.prepare("SELECT * FROM application_submissions WHERE application_id = ? ORDER BY created_at ASC").all(applicationId) as SubmissionRow[];
+    return rows.map(toSubmission);
   }
 
   async findById(applicationId: string): Promise<JobApplication | null> {

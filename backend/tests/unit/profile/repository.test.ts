@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDatabase } from "../../../src/repositories/sqlite/db";
 import { SqliteUserProfileRepository } from "../../../src/repositories/sqlite/userProfileRepository";
-import { emptyPreferences, UserProfile } from "../../../src/domain/profile/types";
+import { emptyPreferences, emptyContact, emptyLinks, UserProfile } from "../../../src/domain/profile/types";
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
@@ -59,6 +59,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
       { id: "g1", description: "Become staff engineer", category: "CAREER_ADVANCEMENT", priority: "HIGH", status: "ACTIVE", targetDate: null },
     ],
     preferences: { ...emptyPreferences(), targetRoles: ["Staff Engineer"], workArrangement: "REMOTE" },
+    contact: emptyContact(), links: emptyLinks(), projects: [], achievements: [], interests: [],
     status: "COMPLETE",
     version: 1,
     createdAt: "2026-01-01T00:00:00.000Z",

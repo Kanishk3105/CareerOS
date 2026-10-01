@@ -1,7 +1,17 @@
 import type { ActivityEntry, ApplicationStatus } from "../../types/api";
 import { STATUS_LABEL } from "../../utils/format";
 
-export type ActivityKind = "application" | "security";
+export type ActivityKind = "application" | "security" | "career" | "agent";
+
+const AGENT_NAME: Record<string, string> = {
+  RESUME: "Resume agent",
+  PROFILE: "Profile agent",
+  JOB_DISCOVERY: "Job discovery agent",
+  MATCHING: "Matching agent",
+  SKILL_GAP: "Skill gap agent",
+  CAREER_STRATEGY: "Career strategy agent",
+  APPLICATION: "Application agent",
+};
 
 export interface DescribedActivity {
   kind: ActivityKind;
@@ -42,6 +52,38 @@ export function describeActivity(e: ActivityEntry): DescribedActivity {
       return { kind: "application", text: "Added a deadline", href: appHref, alert: false };
     case "APPLICATION_DEADLINE_UPDATED":
       return { kind: "application", text: e.metadata.completed ? "Completed a deadline" : "Updated a deadline", href: appHref, alert: false };
+    case "EASY_APPLY_SUBMITTED":
+      return { kind: "application", text: `Applied with Easy Apply (${e.metadata.answered ?? 0} answers sent)`, href: appHref, alert: false };
+    case "RESUME_UPLOADED":
+      return { kind: "career", text: `Uploaded a resume (${String(e.metadata.fileType ?? "").toLowerCase() || "file"})`, href: e.metadata.resumeId ? `/app/profile/resume/${String(e.metadata.resumeId)}` : null, alert: false };
+    case "RESUME_APPLIED_TO_PROFILE":
+      return { kind: "career", text: "Saved reviewed resume data to your profile", href: "/app/profile", alert: false };
+    case "RESUME_UPDATED":
+      return { kind: "career", text: "Updated a resume", href: "/app/profile#resume", alert: false };
+    case "RESUME_DELETED":
+      return { kind: "career", text: "Deleted a resume and its file", href: null, alert: false };
+    case "APPLICATION_ANSWER_SAVED":
+      return { kind: "career", text: `Saved an application answer${e.metadata.sensitive ? " (sensitive)" : ""}`, href: "/app/memory#answers", alert: false };
+    case "APPLICATION_ANSWER_DELETED":
+      return { kind: "career", text: "Forgot a saved application answer", href: "/app/memory#answers", alert: false };
+    case "AGENT_RUN": {
+      const name = AGENT_NAME[str(e.metadata.agent) ?? ""] ?? "An agent";
+      const status = str(e.metadata.status);
+      const how = e.metadata.trigger === "AUTO" ? "ran automatically" : "ran";
+      return { kind: "agent", text: status === "FAILED" ? `${name} failed` : status === "NEEDS_APPROVAL" ? `${name} ${how} — waiting for your approval` : `${name} ${how}`, href: "/app/agent", alert: status === "FAILED" };
+    }
+    case "AGENT_PROPOSAL_APPROVED":
+      return { kind: "agent", text: "You approved an agent proposal", href: appHref ?? "/app/agent", alert: false };
+    case "AGENT_PROPOSAL_REJECTED":
+      return { kind: "agent", text: "You declined an agent proposal", href: "/app/agent", alert: false };
+    case "INTERVIEW_PREP_CREATED":
+      return { kind: "career", text: "Started preparing for an interview", href: e.metadata.prepId ? `/app/interviews/${String(e.metadata.prepId)}` : null, alert: false };
+    case "INTERVIEW_PREP_UPDATED":
+      return { kind: "career", text: "Updated an interview preparation", href: e.metadata.prepId ? `/app/interviews/${String(e.metadata.prepId)}` : null, alert: false };
+    case "INTERVIEW_PREP_DELETED":
+      return { kind: "career", text: "Deleted an interview preparation and its answers", href: null, alert: false };
+    case "INTERVIEW_MOCK_COMPLETED":
+      return { kind: "career", text: `Completed a mock interview (${e.metadata.answered ?? 0} of ${e.metadata.questions ?? 0} answered)`, href: e.metadata.prepId ? `/app/interviews/${String(e.metadata.prepId)}` : null, alert: false };
     case "AUTH_REGISTER":
       return { kind: "security", text: "Created your account", href: null, alert: false };
     case "AUTH_LOGIN_SUCCESS":

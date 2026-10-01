@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { JobApplication } from "../../types/api";
-import { useIsSmallScreen, useLive3D } from "../../hooks/usePreferences";
+import { useLighter3D, useLive3D } from "../../hooks/usePreferences";
 import { STATUS_COLOR, STATUS_LABEL } from "../../utils/format";
 import { StatusBadge } from "../ui/StatusBadge";
 import { layoutOrbit, ORBIT_RINGS, OrbitBody } from "./orbitLayout";
@@ -46,7 +46,7 @@ export function OrbitSvg({ bodies, onSelect }: { bodies: OrbitBody[]; onSelect?:
 export function PipelineOrbit({ applications, overdueIds }: { applications: JobApplication[]; overdueIds: ReadonlySet<string> }) {
   const navigate = useNavigate();
   const live = useLive3D();
-  const compact = useIsSmallScreen();
+  const compact = useLighter3D();
   const [hovered, setHovered] = useState<OrbitBody | null>(null);
 
   const bodies = useMemo(

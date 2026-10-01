@@ -26,6 +26,7 @@ function toCareerProfile(row: Row): CareerProfile {
   const preferences = JSON.parse(row.preferences) as {
     preferredLocations: string[];
     workArrangement: string | null;
+    targetRoles?: string[];
   };
   return {
     id: row.id,
@@ -34,6 +35,7 @@ function toCareerProfile(row: Row): CareerProfile {
     experienceYears: row.years_of_experience ?? 0,
     preferredLocations: preferences.preferredLocations,
     remoteOnly: preferences.workArrangement === "REMOTE",
+    targetRoles: preferences.targetRoles ?? [],
     version: row.version,
     updatedAt: row.updated_at,
   };

@@ -4,14 +4,14 @@ import { Button, Chip, EmptyState, ErrorState, Field, Readout, SectionRule, Skel
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { userMessage } from "../../services/api/errors";
 import type { JobApplication } from "../../types/api";
-import { formatDate, humanize, pad2, percent, PRIORITY_LABEL, relativeTime, STATUS_LABEL } from "../../utils/format";
+import { formatDate, humanize, pad2, percent, PRIORITY_LABEL, relativeTime } from "../../utils/format";
 import { useApplicationAnalytics, useApplications } from "./api";
 import { NewApplicationDialog } from "./NewApplicationDialog";
 import { useListParams } from "./useListParams";
 import { SplitHeadline } from "../../components/experience/motion";
+import { useApprovals, useNextActions } from "../insights/api";
+import { PipelineStages } from "./PipelineStages";
 import "./applications.css";
-
-const FILTER_STATUSES = ["PLANNED", "DRAFT", "APPLIED", "SCREENING", "INTERVIEWING", "OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"] as const;
 
 const SORTS = [
   ["lastActivityAt", "Latest activity"],
@@ -73,6 +73,8 @@ export function ApplicationsPage() {
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState<JobApplication | null>(null);
   const [search, setSearch] = useState(value.q);
+  const nextActions = useNextActions();
+  const approvals = useApprovals();
 
   // Debounce typing into the URL (and therefore the API).
   useEffect(() => {
@@ -82,6 +84,12 @@ export function ApplicationsPage() {
   }, [search]);
 
   const items = list.data?.data ?? [];
+  // The most urgent next action for each application, from the same rules as Control.
+  const nextFor = new Map<string, string>();
+  for (const a of nextActions.data ?? []) {
+    const id = /\/app\/applications\/([^/?#]+)/.exec(a.href)?.[1] ?? items.find((app) => app.jobPostingId && a.href === `/app/jobs/${app.jobPostingId}/apply`)?.id;
+    if (id && !nextFor.has(id)) nextFor.set(id, a.title.split(":")[0]!);
+  }
   const meta = list.data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
   const toggleStatus = (s: string) =>
@@ -92,7 +100,7 @@ export function ApplicationsPage() {
       <header className="apps__head">
         <div className="apps__head-row">
           <div>
-            <p className="label">Job Application Manager</p>
+            <p className="label">Pipeline</p>
             <SplitHeadline text="Applications" className="display display-l" />
           </div>
           <Button variant="signal" onClick={() => setCreating(true)}>
@@ -134,12 +142,10 @@ export function ApplicationsPage() {
             </select>
           </Field>
         </div>
-        <div className="apps__chips" role="group" aria-label="Filter by stage">
-          {FILTER_STATUSES.map((s) => (
-            <Chip key={s} pressed={value.statuses.includes(s)} onToggle={() => toggleStatus(s)}>
-              {STATUS_LABEL[s]}
-            </Chip>
-          ))}
+        {analytics.data && analytics.data.total > 0 && (
+          <PipelineStages analytics={analytics.data} selected={value.statuses} onToggle={toggleStatus} awaitingApproval={approvals.data?.length ?? 0} />
+        )}
+        <div className="apps__chips" role="group" aria-label="More filters">
           <Chip pressed={value.archived} onToggle={() => update({ archived: !value.archived })}>
             Include archived
           </Chip>
@@ -193,7 +199,18 @@ export function ApplicationsPage() {
                       {pad2((value.page - 1) * 20 + i + 1)}
                     </span>
                     <span className="apps__company">{app.companyName ?? "—"}</span>
-                    <span className="apps__title">{app.jobTitle ?? "Untitled role"}</span>
+                    <span className="apps__title">
+                      {app.jobTitle ?? "Untitled role"}
+                      <span className="apps__sub">
+                        {[
+                          nextFor.get(app.id) ? `Next: ${nextFor.get(app.id)}` : null,
+                          app.documents.find((d) => d.type === "RESUME")?.label ? `Resume: ${app.documents.find((d) => d.type === "RESUME")!.label}` : null,
+                          app.source,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
                     <StatusBadge status={app.status} />
                     <span className={`label apps__prio apps__prio--${app.priority.toLowerCase()}`}>{PRIORITY_LABEL[app.priority]}</span>
                     <span className="num apps__when" title={`Last activity ${formatDate(app.lastActivityAt)}`}>

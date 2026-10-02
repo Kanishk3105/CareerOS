@@ -420,7 +420,8 @@ async function main(): Promise<void> {
     const applicationsSection = dashboardData.applications as { status: string; data: Record<string, unknown> };
     assert(applicationsSection.status === "OK", "dashboard did not surface the tracked application");
     assert(applicationsSection.data.overdueDeadlines === 1, "dashboard did not count the overdue application deadline");
-    assert((dashboardData.interviews as Record<string, unknown>).status === "NOT_AVAILABLE", "interviews should be NOT_AVAILABLE");
+    // Interview Preparation exists now; with no preparation started the section is EMPTY, not missing.
+    assert((dashboardData.interviews as Record<string, unknown>).status === "EMPTY", "interviews should be EMPTY for a user with no preparation");
     assert((dashboardData.aiCoaching as Record<string, unknown>).status === "NOT_AVAILABLE", "aiCoaching should be NOT_AVAILABLE");
     assert((dashboardData.notifications as Record<string, unknown>).status === "NOT_AVAILABLE", "notifications should be NOT_AVAILABLE");
     assert(Array.isArray(dashboardData.actions), "dashboard actions missing");

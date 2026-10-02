@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="191" height="26" viewBox="0 0 191 26" role="img" aria-label="LANGUAGE: TYPESCRIPT">
+  <title>LANGUAGE: TYPESCRIPT</title>
+  <rect x="0.5" y="0.5" width="190" height="25" rx="13" fill="#0a0b0f" stroke="#eeeae2" stroke-opacity="0.22"/>
+  <path d="M83 1V25" stroke="#eeeae2" stroke-opacity="0.16"/>
+  <g font-family="Geist Mono, ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11" letter-spacing="0.6">
+    <text x="12" y="17" fill="#8d909b">LANGUAGE</text>
+    <circle cx="95" cy="13" r="3" fill="#8aa8ff"/>
+    <text x="105" y="17" fill="#eeeae2">TYPESCRIPT</text>
+  </g>
+</svg>
